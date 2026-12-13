@@ -30,7 +30,7 @@
 
   --radius-xl: 28px;
   --radius-lg: 22px;
-  --radius-md: 16px;
+  --radius-md: 14px;
   --radius-pill: 999px;
 }
 
@@ -68,8 +68,9 @@ html[data-theme="dark"] {
 
 html,
 body {
-  max-width: 100%;
-  overflow-x: clip;
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: hidden;
 }
 
 body {
@@ -96,10 +97,10 @@ body {
   max-width: 1040px;
   min-width: 0;
   margin: 0 auto;
-  padding: 14px 12px 104px;
+  padding: 12px 10px 104px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
 @media (min-width: 600px) {
@@ -114,7 +115,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4px;
+  padding: 4px 2px;
   min-width: 0;
 }
 
@@ -154,15 +155,15 @@ body {
 /* Quick Controls: Salto Data + Filtro Categoria */
 .quick-controls {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   width: 100%;
   min-width: 0;
 }
 
-@media (max-width: 600px) {
+@media (min-width: 640px) {
   .quick-controls {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
 
@@ -210,7 +211,7 @@ body {
   max-width: 100%;
   background: var(--bg-surface);
   border-radius: var(--radius-xl);
-  padding: 14px 10px;
+  padding: 12px 8px;
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-soft);
   overflow: hidden;
@@ -226,8 +227,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  margin-bottom: 14px;
+  gap: 4px;
+  margin-bottom: 12px;
   min-width: 0;
 }
 
@@ -242,7 +243,7 @@ body {
 
 #currentMonthLabel {
   font-family: var(--font-display);
-  font-size: clamp(1.05rem, 3.8vw, 1.4rem);
+  font-size: clamp(1rem, 3.6vw, 1.4rem);
   font-weight: 700;
   text-transform: capitalize;
   white-space: nowrap;
@@ -253,12 +254,19 @@ body {
   grid-template-columns: repeat(7, minmax(0, 1fr));
   width: 100%;
   text-align: center;
-  font-size: 0.74rem;
+  font-size: 0.7rem;
   font-weight: 700;
   color: var(--text-secondary);
   margin-bottom: 8px;
   text-transform: uppercase;
-  letter-spacing: 0.02em;
+  letter-spacing: 0;
+}
+
+@media (min-width: 600px) {
+  .weekdays-grid {
+    font-size: 0.78rem;
+    letter-spacing: 0.03em;
+  }
 }
 
 .weekdays-grid > div {
@@ -270,14 +278,14 @@ body {
 .days-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
+  gap: 3px;
   width: 100%;
   min-width: 0;
 }
 
 @media (min-width: 480px) {
   .days-grid {
-    gap: 6px;
+    gap: 5px;
   }
 }
 
@@ -290,28 +298,36 @@ body {
 .day-cell {
   min-width: 0;
   width: 100%;
-  aspect-ratio: 1 / 1.05;
-  min-height: 54px;
+  height: 48px;
   background: var(--bg-surface-container);
-  border-radius: var(--radius-md);
-  padding: 5px 3px;
+  border-radius: 12px;
+  padding: 4px 2px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
   cursor: pointer;
-  border: 2px solid transparent;
-  transition: transform 0.18s ease, background-color 0.2s ease, border-color 0.2s ease;
+  border: 1.5px solid transparent;
+  transition: transform 0.16s ease, background-color 0.2s ease, border-color 0.2s ease;
   user-select: none;
   overflow: hidden;
 }
 
+@media (min-width: 480px) {
+  .day-cell {
+    height: 56px;
+    border-radius: var(--radius-md);
+    padding: 6px 4px;
+  }
+}
+
 @media (min-width: 768px) {
   .day-cell {
-    aspect-ratio: auto;
+    height: auto;
     min-height: 92px;
     border-radius: var(--radius-lg);
     align-items: flex-start;
+    justify-content: space-between;
     padding: 10px 12px;
   }
 }
@@ -333,14 +349,23 @@ body {
 
 .day-number {
   font-family: var(--font-display);
-  font-size: 0.96rem;
+  font-size: 0.88rem;
   font-weight: 700;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
+  line-height: 1;
+}
+
+@media (min-width: 768px) {
+  .day-number {
+    font-size: 1rem;
+    width: 28px;
+    height: 28px;
+  }
 }
 
 .day-cell.today .day-number {
@@ -353,9 +378,9 @@ body {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 3px;
+  gap: 2px;
   max-width: 100%;
-  padding-top: 2px;
+  padding-bottom: 1px;
 }
 
 @media (min-width: 768px) {
@@ -367,11 +392,11 @@ body {
 }
 
 .cat-dot {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   flex-shrink: 0;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
 }
 
 @media (min-width: 768px) {
@@ -385,8 +410,8 @@ body {
    PULSANTI & FAB MATERIAL EXPRESSIVE
 ========================================================================== */
 .icon-btn {
-  width: 42px;
-  height: 42px;
+  width: 38px;
+  height: 38px;
   flex-shrink: 0;
   border-radius: 50%;
   border: none;
@@ -397,6 +422,13 @@ body {
   justify-content: center;
   cursor: pointer;
   transition: background-color 0.2s ease, transform 0.15s ease;
+}
+
+@media (min-width: 600px) {
+  .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
 }
 
 .icon-btn:hover {
@@ -422,8 +454,8 @@ body {
 
 .icon-btn.tonal-btn {
   padding: 0;
-  width: 46px;
-  height: 46px;
+  width: 44px;
+  height: 44px;
 }
 
 .filled-btn {
@@ -464,8 +496,8 @@ body {
   color: var(--on-secondary-container);
   border: none;
   border-radius: var(--radius-pill);
-  padding: 6px 14px;
-  font-size: 0.82rem;
+  padding: 5px 12px;
+  font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;
 }

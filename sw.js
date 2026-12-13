@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kawaiical-cache-v1';
+const CACHE_NAME = 'kawaiical-cache-v3';
 const ASSETS = [
   './',
   './index.html',
