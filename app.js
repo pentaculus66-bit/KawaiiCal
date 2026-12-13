@@ -105,6 +105,7 @@
         opts[i].classList.remove('active');
       }
     }
+    renderCalendar();
   }
 
   function renderCalendar() {
@@ -143,12 +144,44 @@
     }
   }
 
+  function buildDayCellBackground(dayEvents) {
+    if (!dayEvents || dayEvents.length === 0) return '';
+    var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    var pastelColors = [];
+
+    for (var i = 0; i < dayEvents.length; i++) {
+      var cat = findCategory(dayEvents[i].categoryId) || state.categories[0];
+      var baseHex = cat ? cat.color : '#D0BCFF';
+      pastelColors.push(toPastelTint(baseHex, isDark));
+    }
+
+    if (pastelColors.length === 1) {
+      return pastelColors[0];
+    }
+
+    var stops = [];
+    var count = pastelColors.length;
+    for (var j = 0; j < count; j++) {
+      var startPct = ((j * 100) / count).toFixed(2);
+      var endPct = (((j + 1) * 100) / count).toFixed(2);
+      stops.push(pastelColors[j] + ' ' + startPct + '%');
+      stops.push(pastelColors[j] + ' ' + endPct + '%');
+    }
+    return 'linear-gradient(to right, ' + stops.join(', ') + ')';
+  }
+
   function createDayCell(dateObj, isOtherMonth, todayStr) {
     var dateStr = formatDateISO(dateObj);
     var cell = document.createElement('div');
     cell.className = 'day-cell';
     if (isOtherMonth) cell.className += ' other-month';
     if (dateStr === todayStr) cell.className += ' today';
+
+    var dayEvents = getEventsForDate(dateStr);
+    if (dayEvents.length > 0) {
+      cell.className += ' has-events';
+      cell.style.background = buildDayCellBackground(dayEvents);
+    }
 
     var numEl = document.createElement('div');
     numEl.className = 'day-number';
@@ -157,7 +190,6 @@
 
     var dotsWrap = document.createElement('div');
     dotsWrap.className = 'dots-container';
-    var dayEvents = getEventsForDate(dateStr);
 
     for (var i = 0; i < dayEvents.length; i++) {
       var ev = dayEvents[i];
@@ -820,6 +852,23 @@
       var s = v.toString(16);
       return s.length < 2 ? '0' + s : s;
     }).join('').toUpperCase();
+  }
+
+  function toPastelTint(hex, isDark) {
+    var clean = (hex || '#D0BCFF').replace('#', '');
+    var bigint = parseInt(clean, 16);
+    var r = (bigint >> 16) & 255;
+    var g = (bigint >> 8) & 255;
+    var b = bigint & 255;
+    if (isDark) {
+      // Mantiene la tinta pastello ben visibile su fondo scuro OLED
+      return 'rgba(' + r + ', ' + g + ', ' + b + ', 0.42)';
+    }
+    // Miscela morbida col bianco (72% colore categoria + 28% bianco) per ottenere una tinta pastello piena e nitida
+    var pr = Math.round(r * 0.72 + 255 * 0.28);
+    var pg = Math.round(g * 0.72 + 255 * 0.28);
+    var pb = Math.round(b * 0.72 + 255 * 0.28);
+    return 'rgb(' + pr + ', ' + pg + ', ' + pb + ')';
   }
 
   function hexToPastelRgba(hex, alpha) {
