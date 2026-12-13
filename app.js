@@ -491,7 +491,7 @@
       var todayIso = formatDateISO(new Date());
 
       var prompt =
-        'Estrai i dati dell'appuntamento dall'immagine. Oggi è ' + todayIso + '. ' +
+        'Estrai i dati dell\'appuntamento dall\'immagine. Oggi è ' + todayIso + '. ' +
         'Rispondi SOLO con JSON valido: {"title":"","date":"YYYY-MM-DD","startTime":"HH:MM","endTime":"HH:MM","location":"","notes":"","categoryId":"scegli tra: ' + catList + '"}';
 
       var extracted = null;
