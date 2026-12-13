@@ -1,834 +1,757 @@
-/* ==========================================================================
-   KawaiiCal — Logica Applicativa Completa (Versione Blindata)
-========================================================================== */
-
-const STORAGE_KEYS = {
-  EVENTS: 'kawaiical_events_v1',
-  CATEGORIES: 'kawaiical_categories_v1',
-  SETTINGS: 'kawaiical_settings_v1'
-};
-
-const DEFAULT_CATEGORIES = [
-  { id: 'cat_personale', name: 'Personale', color: '#D0BCFF' },
-  { id: 'cat_lavoro', name: 'Lavoro', color: '#A8D8EA' },
-  { id: 'cat_salute', name: 'Salute & Visite', color: '#FFB7B2' },
-  { id: 'cat_famiglia', name: 'Famiglia', color: '#B5EAD7' },
-  { id: 'cat_scadenze', name: 'Scadenze', color: '#FFDAC1' }
-];
-
-let state = {
-  currentDate: new Date(),
-  selectedDateStr: formatDateISO(new Date()),
-  filterCategory: 'all',
-  categories: [...DEFAULT_CATEGORIES],
-  events: [],
-  settings: {
-    theme: 'auto',
-    aiProvider: 'auto',
-    geminiKey: '',
-    groqKey: ''
-  }
-};
-
-document.addEventListener('DOMContentLoaded', () => {
-  try { loadState(); } catch (e) { console.error('Errore loadState:', e); }
-  try { applyTheme(state.settings.theme); } catch (e) { console.error('Errore tema:', e); }
-  try { renderCategoriesUI(); } catch (e) { console.error('Errore categorie:', e); }
-  try { renderCalendar(); } catch (e) { console.error('Errore calendario:', e); }
-  try { initColorWheel(); } catch (e) { console.error('Errore ruota:', e); }
-  try { bindEvents(); } catch (e) { console.error('Errore eventi:', e); }
-  try { initSwipeToCloseModals(); } catch (e) { console.error('Errore swipe:', e); }
-  try { registerServiceWorker(); } catch (e) { console.error('Errore SW:', e); }
-});
-
-function loadState() {
-  try {
-    const savedCats = JSON.parse(localStorage.getItem(STORAGE_KEYS.CATEGORIES));
-    if (Array.isArray(savedCats) && savedCats.length) {
-      state.categories = savedCats;
-    }
-
-    const savedEvents = JSON.parse(localStorage.getItem(STORAGE_KEYS.EVENTS));
-    if (Array.isArray(savedEvents)) {
-      state.events = savedEvents;
-    }
-
-    const savedSettings = JSON.parse(localStorage.getItem(STORAGE_KEYS.SETTINGS));
-    if (savedSettings && typeof savedSettings === 'object') {
-      state.settings = { ...state.settings, ...savedSettings };
-    }
-  } catch (e) {
-    state.categories = [...DEFAULT_CATEGORIES];
-    state.events = [];
-  }
-
-  const aiProv = document.getElementById('aiProviderSelect');
-  const gemKey = document.getElementById('geminiApiKey');
-  const grqKey = document.getElementById('groqApiKey');
-  const quickDate = document.getElementById('quickDateInput');
-
-  if (aiProv) aiProv.value = state.settings.aiProvider || 'auto';
-  if (gemKey) gemKey.value = state.settings.geminiKey || '';
-  if (grqKey) grqKey.value = state.settings.groqKey || '';
-  if (quickDate) quickDate.value = state.selectedDateStr;
-}
-
-function saveCategories() {
-  localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(state.categories));
-}
-
-function saveEvents() {
-  localStorage.setItem(STORAGE_KEYS.EVENTS, JSON.stringify(state.events));
-}
-
-function saveSettings() {
-  localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(state.settings));
-}
-
-function applyTheme(themePref) {
-  state.settings.theme = themePref || 'auto';
-  saveSettings();
-
-  let effectiveTheme = state.settings.theme;
-  if (effectiveTheme === 'auto') {
-    const hour = new Date().getHours();
-    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    effectiveTheme = (prefersDark || hour >= 20 || hour < 7) ? 'dark' : 'light';
-  }
-
-  document.documentElement.setAttribute('data-theme', effectiveTheme);
-
-  document.querySelectorAll('.theme-option').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.themeValue === state.settings.theme);
-  });
-}
-
-function renderCalendar() {
-  const year = state.currentDate.getFullYear();
-  const month = state.currentDate.getMonth();
-
-  const labelEl = document.getElementById('currentMonthLabel');
-  if (labelEl) {
-    const monthFormatter = new Intl.DateTimeFormat('it-IT', { month: 'long', year: 'numeric' });
-    labelEl.textContent = monthFormatter.format(new Date(year, month, 1));
-  }
-
-  const grid = document.getElementById('calendarGrid');
-  if (!grid) return;
-  grid.innerHTML = '';
-
-  const firstDayOfMonth = new Date(year, month, 1);
-  let startWeekday = firstDayOfMonth.getDay() - 1;
-  if (startWeekday < 0) startWeekday = 6;
-
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const daysInPrevMonth = new Date(year, month, 0).getDate();
-  const todayStr = formatDateISO(new Date());
-
-  for (let i = startWeekday - 1; i >= 0; i--) {
-    const dayNum = daysInPrevMonth - i;
-    grid.appendChild(createDayCell(new Date(year, month - 1, dayNum), true, todayStr));
-  }
-
-  for (let day = 1; day <= daysInMonth; day++) {
-    grid.appendChild(createDayCell(new Date(year, month, day), false, todayStr));
-  }
-
-  const totalCells = grid.children.length;
-  const remaining = (7 - (totalCells % 7)) % 7;
-  for (let i = 1; i <= remaining; i++) {
-    grid.appendChild(createDayCell(new Date(year, month + 1, i), true, todayStr));
-  }
-}
-
-function createDayCell(dateObj, isOtherMonth, todayStr) {
-  const dateStr = formatDateISO(dateObj);
-  const cell = document.createElement('div');
-  cell.className = 'day-cell';
-  if (isOtherMonth) cell.classList.add('other-month');
-  if (dateStr === todayStr) cell.classList.add('today');
-
-  const numEl = document.createElement('div');
-  numEl.className = 'day-number';
-  numEl.textContent = dateObj.getDate();
-  cell.appendChild(numEl);
-
-  const dayEvents = getEventsForDate(dateStr);
-  const dotsWrap = document.createElement('div');
-  dotsWrap.className = 'dots-container';
-
-  dayEvents.forEach(ev => {
-    const cat = state.categories.find(c => c.id === ev.categoryId) || state.categories[0];
-    const dot = document.createElement('span');
-    dot.className = 'cat-dot';
-    dot.style.backgroundColor = cat ? cat.color : '#D0BCFF';
-    dot.title = `${ev.startTime} - ${ev.title}`;
-    dotsWrap.appendChild(dot);
-  });
-
-  cell.appendChild(dotsWrap);
-  cell.addEventListener('click', () => openDayModal(dateStr));
-  return cell;
-}
-
-function getEventsForDate(dateStr) {
-  return state.events
-    .filter(ev => ev.date === dateStr)
-    .filter(ev => state.filterCategory === 'all' || ev.categoryId === state.filterCategory)
-    .sort((a, b) => (a.startTime || '00:00').localeCompare(b.startTime || '00:00'));
-}
-
-function openDayModal(dateStr) {
-  state.selectedDateStr = dateStr;
-  const quickDate = document.getElementById('quickDateInput');
-  if (quickDate) quickDate.value = dateStr;
-
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const dateObj = new Date(y, m - 1, d);
-
-  document.getElementById('dayModalWeekday').textContent =
-    new Intl.DateTimeFormat('it-IT', { weekday: 'long' }).format(dateObj);
-  document.getElementById('dayModalDateTitle').textContent =
-    new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long', year: 'numeric' }).format(dateObj);
-
-  const container = document.getElementById('dayEventsContainer');
-  container.innerHTML = '';
-
-  const events = getEventsForDate(dateStr);
-
-  if (events.length === 0) {
-    container.innerHTML = `
-      <div class="empty-day-state">
-        <p>Nessun appuntamento in programma per questa giornata.</p>
-      </div>
-    `;
-  } else {
-    events.forEach(ev => {
-      const cat = state.categories.find(c => c.id === ev.categoryId) || { name: 'Generale', color: '#D0BCFF' };
-      const card = document.createElement('article');
-      card.className = 'day-event-card';
-      card.style.setProperty('--cat-color', cat.color);
-      card.style.backgroundColor = hexToPastelRgba(cat.color, 0.22);
-
-      const timeRange = ev.endTime ? `${ev.startTime} – ${ev.endTime}` : ev.startTime;
-
-      card.innerHTML = `
-        <div class="event-card-top">
-          <span class="event-time-badge" style="background:${cat.color}">
-            <span class="material-symbols-rounded" style="font-size:16px">schedule</span>
-            ${escapeHtml(timeRange)}
-          </span>
-          <span class="event-cat-pill">${escapeHtml(cat.name)}</span>
-        </div>
-        <h4 class="event-full-title">${escapeHtml(ev.title)}</h4>
-        ${ev.location ? `<div class="event-location-line"><span class="material-symbols-rounded" style="font-size:17px">location_on</span>${escapeHtml(ev.location)}</div>` : ''}
-        ${ev.notes ? `<p class="event-full-notes">${escapeHtml(ev.notes)}</p>` : ''}
-      `;
-
-      card.addEventListener('click', () => {
-        closeModal('dayModalBackdrop');
-        openEventFormModal(ev);
-      });
-
-      container.appendChild(card);
-    });
-  }
-
-  openModal('dayModalBackdrop');
-}
-
-function openEventFormModal(existingEvent = null, prefillDate = null) {
-  const form = document.getElementById('eventForm');
-  form.reset();
-  document.getElementById('aiStatusBanner').classList.add('hidden');
-  renderCategoriesUI();
-
-  const btnDelete = document.getElementById('btnDeleteEvent');
-
-  if (existingEvent) {
-    document.getElementById('eventModalTitle').textContent = 'Modifica Appuntamento';
-    document.getElementById('eventId').value = existingEvent.id;
-    document.getElementById('eventTitle').value = existingEvent.title;
-    document.getElementById('eventDate').value = existingEvent.date;
-    document.getElementById('eventStartTime').value = existingEvent.startTime;
-    document.getElementById('eventEndTime').value = existingEvent.endTime || '';
-    document.getElementById('eventCategory').value = existingEvent.categoryId;
-    document.getElementById('eventLocation').value = existingEvent.location || '';
-    document.getElementById('eventNotes').value = existingEvent.notes || '';
-    btnDelete.classList.remove('hidden');
-  } else {
-    document.getElementById('eventModalTitle').textContent = 'Nuovo Appuntamento';
-    document.getElementById('eventId').value = '';
-    document.getElementById('eventDate').value = prefillDate || state.selectedDateStr || formatDateISO(new Date());
-    document.getElementById('eventStartTime').value = '09:00';
-    document.getElementById('eventEndTime').value = '10:00';
-    btnDelete.classList.add('hidden');
-  }
-
-  openModal('eventModalBackdrop');
-}
-
-function initColorWheel() {
-  const canvas = document.getElementById('colorWheelCanvas');
-  if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  const radius = canvas.width / 2;
-
-  for (let angle = 0; angle < 360; angle++) {
-    const startAngle = ((angle - 1) * Math.PI) / 180;
-    const endAngle = ((angle + 1) * Math.PI) / 180;
-
-    ctx.beginPath();
-    ctx.moveTo(radius, radius);
-    ctx.arc(radius, radius, radius, startAngle, endAngle);
-    ctx.closePath();
-
-    const gradient = ctx.createRadialGradient(radius, radius, 6, radius, radius, radius);
-    gradient.addColorStop(0, '#FFFFFF');
-    gradient.addColorStop(0.55, `hsl(${angle}, 85%, 78%)`);
-    gradient.addColorStop(1, `hsl(${angle}, 85%, 55%)`);
-    ctx.fillStyle = gradient;
-    ctx.fill();
-  }
-
-  let isPicking = false;
-
-  const pickColorAt = (clientX, clientY) => {
-    const rect = canvas.getBoundingClientRect();
-    const x = Math.max(0, Math.min(canvas.width - 1, Math.round(((clientX - rect.left) / rect.width) * canvas.width)));
-    const y = Math.max(0, Math.min(canvas.height - 1, Math.round(((clientY - rect.top) / rect.height) * canvas.height)));
-    const pixel = ctx.getImageData(x, y, 1, 1).data;
-    if (pixel[3] === 0) return;
-
-    setPickedCategoryColor(rgbToHex(pixel[0], pixel[1], pixel[2]));
+(function () {
+  var STORAGE_KEYS = {
+    EVENTS: 'kawaiical_events_v1',
+    CATEGORIES: 'kawaiical_categories_v1',
+    SETTINGS: 'kawaiical_settings_v1'
   };
 
-  canvas.addEventListener('pointerdown', e => {
-    isPicking = true;
-    pickColorAt(e.clientX, e.clientY);
-  });
-
-  window.addEventListener('pointermove', e => {
-    if (isPicking) pickColorAt(e.clientX, e.clientY);
-  });
-
-  window.addEventListener('pointerup', () => {
-    isPicking = false;
-  });
-
-  document.getElementById('newCatColorPicker').addEventListener('input', e => {
-    setPickedCategoryColor(e.target.value.toUpperCase());
-  });
-}
-
-function setPickedCategoryColor(hex) {
-  document.getElementById('newCatColorPicker').value = hex;
-  document.getElementById('newCatHexLabel').textContent = hex;
-  document.getElementById('wheelPreviewDot').style.backgroundColor = hex;
-}
-
-function renderCategoriesUI() {
-  const filterSelect = document.getElementById('categoryFilter');
-  const eventCatSelect = document.getElementById('eventCategory');
-  const settingsList = document.getElementById('categoriesList');
-
-  if (!filterSelect || !eventCatSelect || !settingsList) return;
-
-  const prevFilter = filterSelect.value;
-  filterSelect.innerHTML = '<option value="all">Tutte le categorie</option>';
-
-  const prevEventCat = eventCatSelect.value;
-  eventCatSelect.innerHTML = '';
-
-  settingsList.innerHTML = '';
-
-  state.categories.forEach(cat => {
-    const optF = document.createElement('option');
-    optF.value = cat.id;
-    optF.textContent = `● ${cat.name}`;
-    filterSelect.appendChild(optF);
-
-    const optE = document.createElement('option');
-    optE.value = cat.id;
-    optE.textContent = cat.name;
-    eventCatSelect.appendChild(optE);
-
-    const row = document.createElement('div');
-    row.className = 'category-item-row';
-    row.innerHTML = `
-      <div class="category-item-left">
-        <span class="category-swatch" style="background:${cat.color}"></span>
-        <span>${escapeHtml(cat.name)}</span>
-      </div>
-      ${state.categories.length > 1 ? `
-        <button type="button" class="icon-btn" aria-label="Elimina categoria" data-del-cat="${cat.id}">
-          <span class="material-symbols-rounded" style="font-size:20px">delete</span>
-        </button>
-      ` : ''}
-    `;
-    settingsList.appendChild(row);
-  });
-
-  if ([...filterSelect.options].some(o => o.value === prevFilter)) {
-    filterSelect.value = prevFilter;
-  }
-  if ([...eventCatSelect.options].some(o => o.value === prevEventCat)) {
-    eventCatSelect.value = prevEventCat;
-  }
-
-  settingsList.querySelectorAll('[data-del-cat]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const id = btn.dataset.delCat;
-      state.categories = state.categories.filter(c => c.id !== id);
-      saveCategories();
-      renderCategoriesUI();
-      renderCalendar();
-      showToast('Categoria rimossa');
-    });
-  });
-}
-
-async function handleAIImageUpload(file) {
-  if (!file) return;
-
-  const statusEl = document.getElementById('aiStatusBanner');
-  statusEl.classList.remove('hidden');
-  statusEl.textContent = '✨ Analisi dell\'immagine in corso con l\'assistente AI...';
-
-  const { geminiKey, groqKey, aiProvider } = state.settings;
-
-  if (!geminiKey && !groqKey) {
-    statusEl.textContent = '⚠️ Inserisci una chiave API Gemini o Groq nelle Impostazioni (in alto a destra).';
-    return;
-  }
-
-  try {
-    const base64DataUrl = await resizeImageToBase64(file, 1280);
-    const base64Clean = base64DataUrl.split(',')[1];
-    const mimeType = 'image/jpeg';
-
-    const categoriesPromptList = state.categories.map(c => `${c.id} (${c.name})`).join(', ');
-    const todayIso = formatDateISO(new Date());
-
-    const systemPrompt = `Sei un assistente preciso per estrarre appuntamenti da foto di fogli scritti a mano, biglietti, locandine o screenshot di email/messaggi.
-Oggi è ${todayIso}.
-Analizza l'immagine e restituisci SOLO un oggetto JSON valido (senza markdown, senza backtick) con questa struttura esatta:
-{
-  "title": "Titolo sintetico dell'appuntamento",
-  "date": "YYYY-MM-DD",
-  "startTime": "HH:MM",
-  "endTime": "HH:MM",
-  "location": "Luogo o indirizzo se presente, altrimenti stringa vuota",
-  "notes": "Tutti i dettagli completi e testuali estratti dall'immagine",
-  "categoryId": "scegli l'ID più adatto tra: ${categoriesPromptList}"
-}`;
-
-    let extracted = null;
-
-    if (aiProvider === 'gemini' || (aiProvider === 'auto' && geminiKey)) {
-      try {
-        extracted = await callGeminiWithFallback(geminiKey, base64Clean, mimeType, systemPrompt);
-      } catch (err) {
-        if (aiProvider === 'auto' && groqKey) {
-          extracted = await callGroqWithFallback(groqKey, base64DataUrl, systemPrompt);
-        } else {
-          throw err;
-        }
-      }
-    } else if (groqKey) {
-      extracted = await callGroqWithFallback(groqKey, base64DataUrl, systemPrompt);
-    }
-
-    if (extracted) {
-      if (extracted.title) document.getElementById('eventTitle').value = extracted.title;
-      if (extracted.date && /^\d{4}-\d{2}-\d{2}$/.test(extracted.date)) {
-        document.getElementById('eventDate').value = extracted.date;
-      }
-      if (extracted.startTime && /^\d{2}:\d{2}$/.test(extracted.startTime)) {
-        document.getElementById('eventStartTime').value = extracted.startTime;
-      }
-      if (extracted.endTime && /^\d{2}:\d{2}$/.test(extracted.endTime)) {
-        document.getElementById('eventEndTime').value = extracted.endTime;
-      }
-      if (extracted.location) document.getElementById('eventLocation').value = extracted.location;
-      if (extracted.notes) document.getElementById('eventNotes').value = extracted.notes;
-      if (extracted.categoryId && state.categories.some(c => c.id === extracted.categoryId)) {
-        document.getElementById('eventCategory').value = extracted.categoryId;
-      }
-
-      statusEl.textContent = '✅ Dati estratti con successo! Controlla e salva.';
-    }
-  } catch (error) {
-    console.error(error);
-    statusEl.textContent = `❌ Errore AI: ${error.message || 'Verifica la chiave API nelle impostazioni.'}`;
-  }
-}
-
-async function callGeminiWithFallback(apiKey, base64Data, mimeType, prompt) {
-  const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
-  let lastError = null;
-
-  for (const model of models) {
-    try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{
-            parts: [
-              { text: prompt },
-              { inline_data: { mime_type: mimeType, data: base64Data } }
-            ]
-          }],
-          generationConfig: {
-            temperature: 0.1,
-            responseMimeType: 'application/json'
-          }
-        })
-      });
-
-      if (!response.ok) {
-        const errData = await response.json().catch(() => ({}));
-        throw new Error(errData?.error?.message || `HTTP ${response.status}`);
-      }
-
-      const data = await response.json();
-      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      return parseCleanJSON(rawText);
-    } catch (err) {
-      lastError = err;
-    }
-  }
-  throw lastError || new Error('Nessun modello Gemini disponibile');
-}
-
-async function callGroqWithFallback(apiKey, dataUrl, prompt) {
-  const models = [
-    'meta-llama/llama-4-scout-17b-16e-instruct',
-    'meta-llama/llama-4-maverick-17b-128e-instruct',
-    'llama-3.2-90b-vision-preview'
+  var DEFAULT_CATEGORIES = [
+    { id: 'cat_personale', name: 'Personale', color: '#D0BCFF' },
+    { id: 'cat_lavoro', name: 'Lavoro', color: '#A8D8EA' },
+    { id: 'cat_salute', name: 'Salute & Visite', color: '#FFB7B2' },
+    { id: 'cat_famiglia', name: 'Famiglia', color: '#B5EAD7' },
+    { id: 'cat_scadenze', name: 'Scadenze', color: '#FFDAC1' }
   ];
-  let lastError = null;
 
-  for (const model of models) {
+  var state = {
+    currentDate: new Date(),
+    selectedDateStr: formatDateISO(new Date()),
+    filterCategory: 'all',
+    categories: DEFAULT_CATEGORIES.slice(),
+    events: [],
+    settings: {
+      theme: 'auto',
+      aiProvider: 'auto',
+      geminiKey: '',
+      groqKey: ''
+    }
+  };
+
+  function boot() {
+    loadState();
+    applyTheme(state.settings.theme);
+    renderCategoriesUI();
+    renderCalendar();
+    initColorWheel();
+    bindEvents();
+    initSwipeToCloseModals();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+
+  function loadState() {
     try {
-      const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${apiKey}`
-        },
-        body: JSON.stringify({
-          model,
-          temperature: 0.1,
-          response_format: { type: 'json_object' },
-          messages: [{
-            role: 'user',
-            content: [
-              { type: 'text', text: prompt },
-              { type: 'image_url', image_url: { url: dataUrl } }
-            ]
-          }]
-        })
-      });
-
-      if (!response.ok) {
-        const errData = await response.json().catch(() => ({}));
-        throw new Error(errData?.error?.message || `HTTP ${response.status}`);
+      var savedCats = JSON.parse(localStorage.getItem(STORAGE_KEYS.CATEGORIES));
+      if (Array.isArray(savedCats) && savedCats.length > 0) {
+        state.categories = savedCats;
       }
+      var savedEvents = JSON.parse(localStorage.getItem(STORAGE_KEYS.EVENTS));
+      if (Array.isArray(savedEvents)) {
+        state.events = savedEvents;
+      }
+      var savedSettings = JSON.parse(localStorage.getItem(STORAGE_KEYS.SETTINGS));
+      if (savedSettings && typeof savedSettings === 'object') {
+        state.settings.theme = savedSettings.theme || 'auto';
+        state.settings.aiProvider = savedSettings.aiProvider || 'auto';
+        state.settings.geminiKey = savedSettings.geminiKey || '';
+        state.settings.groqKey = savedSettings.groqKey || '';
+      }
+    } catch (e) {}
 
-      const data = await response.json();
-      const rawText = data?.choices?.[0]?.message?.content || '';
-      return parseCleanJSON(rawText);
-    } catch (err) {
-      lastError = err;
+    var aiProv = document.getElementById('aiProviderSelect');
+    var gemKey = document.getElementById('geminiApiKey');
+    var grqKey = document.getElementById('groqApiKey');
+    var quickDate = document.getElementById('quickDateInput');
+
+    if (aiProv) aiProv.value = state.settings.aiProvider;
+    if (gemKey) gemKey.value = state.settings.geminiKey;
+    if (grqKey) grqKey.value = state.settings.groqKey;
+    if (quickDate) quickDate.value = state.selectedDateStr;
+  }
+
+  function saveCategories() {
+    try { localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(state.categories)); } catch (e) {}
+  }
+
+  function saveEvents() {
+    try { localStorage.setItem(STORAGE_KEYS.EVENTS, JSON.stringify(state.events)); } catch (e) {}
+  }
+
+  function saveSettings() {
+    try { localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(state.settings)); } catch (e) {}
+  }
+
+  function applyTheme(themePref) {
+    state.settings.theme = themePref || 'auto';
+    saveSettings();
+
+    var effective = state.settings.theme;
+    if (effective === 'auto') {
+      var h = new Date().getHours();
+      var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      effective = (sysDark || h >= 20 || h < 7) ? 'dark' : 'light';
+    }
+
+    document.documentElement.setAttribute('data-theme', effective);
+    var opts = document.querySelectorAll('.theme-option');
+    for (var i = 0; i < opts.length; i++) {
+      if (opts[i].getAttribute('data-theme-value') === state.settings.theme) {
+        opts[i].classList.add('active');
+      } else {
+        opts[i].classList.remove('active');
+      }
     }
   }
-  throw lastError || new Error('Nessun modello Groq disponibile');
-}
 
-function parseCleanJSON(text) {
-  const cleaned = text.replace(/```json/gi, '').replace(/```/g, '').trim();
-  return JSON.parse(cleaned);
-}
+  function renderCalendar() {
+    var year = state.currentDate.getFullYear();
+    var month = state.currentDate.getMonth();
 
-function resizeImageToBase64(file, maxSide = 1280) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = e => {
-      const img = new Image();
-      img.onload = () => {
-        let { width, height } = img;
-        if (width > maxSide || height > maxSide) {
-          if (width > height) {
-            height = Math.round((height * maxSide) / width);
-            width = maxSide;
-          } else {
-            width = Math.round((width * maxSide) / height);
-            height = maxSide;
-          }
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', 0.85));
-      };
-      img.onerror = reject;
-      img.src = e.target.result;
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
-
-function initSwipeToCloseModals() {
-  document.querySelectorAll('.bottom-sheet').forEach(sheet => {
-    const handle = sheet.querySelector('[data-drag-handle]');
-    const backdrop = sheet.closest('.sheet-backdrop');
-    if (!handle || !backdrop) return;
-
-    let startY = 0;
-    let currentDeltaY = 0;
-    let isDragging = false;
-
-    const onStart = clientY => {
-      isDragging = true;
-      startY = clientY;
-      currentDeltaY = 0;
-      sheet.style.transition = 'none';
-    };
-
-    const onMove = clientY => {
-      if (!isDragging) return;
-      const delta = clientY - startY;
-      if (delta > 0) {
-        currentDeltaY = delta;
-        sheet.style.transform = `translateY(${delta}px)`;
-      }
-    };
-
-    const onEnd = () => {
-      if (!isDragging) return;
-      isDragging = false;
-      sheet.style.transition = 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)';
-
-      if (currentDeltaY > 110) {
-        sheet.style.transform = 'translateY(100%)';
-        setTimeout(() => {
-          closeModal(backdrop.id);
-          sheet.style.transform = '';
-        }, 220);
-      } else {
-        sheet.style.transform = 'translateY(0)';
-      }
-    };
-
-    handle.addEventListener('touchstart', e => onStart(e.touches[0].clientY), { passive: true });
-    handle.addEventListener('touchmove', e => onMove(e.touches[0].clientY), { passive: true });
-    handle.addEventListener('touchend', onEnd);
-
-    handle.addEventListener('mousedown', e => {
-      onStart(e.clientY);
-      const mouseMove = ev => onMove(ev.clientY);
-      const mouseUp = () => {
-        onEnd();
-        window.removeEventListener('mousemove', mouseMove);
-        window.removeEventListener('mouseup', mouseUp);
-      };
-      window.addEventListener('mousemove', mouseMove);
-      window.addEventListener('mouseup', mouseUp);
-    });
-  });
-}
-
-function openModal(backdropId) {
-  const el = document.getElementById(backdropId);
-  if (!el) return;
-  el.classList.remove('hidden');
-  const sheet = el.querySelector('.bottom-sheet');
-  if (sheet) sheet.style.transform = 'translateY(0)';
-}
-
-function closeModal(backdropId) {
-  const el = document.getElementById(backdropId);
-  if (el) el.classList.add('hidden');
-}
-
-function bindEvents() {
-  document.getElementById('prevMonth')?.addEventListener('click', () => {
-    state.currentDate.setMonth(state.currentDate.getMonth() - 1);
-    renderCalendar();
-  });
-
-  document.getElementById('nextMonth')?.addEventListener('click', () => {
-    state.currentDate.setMonth(state.currentDate.getMonth() + 1);
-    renderCalendar();
-  });
-
-  document.getElementById('btnToday')?.addEventListener('click', () => {
-    state.currentDate = new Date();
-    renderCalendar();
-  });
-
-  document.getElementById('quickDateInput')?.addEventListener('change', e => {
-    const val = e.target.value;
-    if (!val) return;
-    const [y, m, d] = val.split('-').map(Number);
-    state.currentDate = new Date(y, m - 1, d);
-    renderCalendar();
-    openDayModal(val);
-  });
-
-  document.getElementById('categoryFilter')?.addEventListener('change', e => {
-    state.filterCategory = e.target.value;
-    renderCalendar();
-  });
-
-  document.getElementById('fabAdd')?.addEventListener('click', () => {
-    openEventFormModal(null, state.selectedDateStr);
-  });
-
-  document.getElementById('btnAddFromDay')?.addEventListener('click', () => {
-    closeModal('dayModalBackdrop');
-    openEventFormModal(null, state.selectedDateStr);
-  });
-
-  document.getElementById('aiImageInput')?.addEventListener('change', e => {
-    const file = e.target.files?.[0];
-    if (file) handleAIImageUpload(file);
-    e.target.value = '';
-  });
-
-  document.getElementById('eventForm')?.addEventListener('submit', e => {
-    e.preventDefault();
-    const id = document.getElementById('eventId').value;
-    const eventObj = {
-      id: id || 'ev_' + Date.now(),
-      title: document.getElementById('eventTitle').value.trim(),
-      date: document.getElementById('eventDate').value,
-      startTime: document.getElementById('eventStartTime').value,
-      endTime: document.getElementById('eventEndTime').value,
-      categoryId: document.getElementById('eventCategory').value,
-      location: document.getElementById('eventLocation').value.trim(),
-      notes: document.getElementById('eventNotes').value.trim()
-    };
-
-    if (id) {
-      const idx = state.events.findIndex(ev => ev.id === id);
-      if (idx !== -1) state.events[idx] = eventObj;
-    } else {
-      state.events.push(eventObj);
+    var labelEl = document.getElementById('currentMonthLabel');
+    if (labelEl) {
+      labelEl.textContent = new Intl.DateTimeFormat('it-IT', { month: 'long', year: 'numeric' }).format(new Date(year, month, 1));
     }
 
-    saveEvents();
-    const [y, m, d] = eventObj.date.split('-').map(Number);
-    state.currentDate = new Date(y, m - 1, d);
-    renderCalendar();
-    closeModal('eventModalBackdrop');
-    openDayModal(eventObj.date);
-    showToast('Appuntamento salvato');
-  });
+    var grid = document.getElementById('calendarGrid');
+    if (!grid) return;
+    grid.innerHTML = '';
 
-  document.getElementById('btnDeleteEvent')?.addEventListener('click', () => {
-    const id = document.getElementById('eventId').value;
-    const date = document.getElementById('eventDate').value;
-    state.events = state.events.filter(ev => ev.id !== id);
-    saveEvents();
-    renderCalendar();
-    closeModal('eventModalBackdrop');
-    openDayModal(date);
-    showToast('Appuntamento eliminato');
-  });
+    var firstDay = new Date(year, month, 1);
+    var startWeekday = firstDay.getDay() - 1;
+    if (startWeekday < 0) startWeekday = 6;
 
-  document.getElementById('btnSettings')?.addEventListener('click', () => {
-    openModal('settingsModalBackdrop');
-  });
+    var daysInMonth = new Date(year, month + 1, 0).getDate();
+    var daysInPrevMonth = new Date(year, month, 0).getDate();
+    var todayStr = formatDateISO(new Date());
 
-  document.querySelectorAll('.theme-option').forEach(btn => {
-    btn.addEventListener('click', () => applyTheme(btn.dataset.themeValue));
-  });
+    for (var i = startWeekday - 1; i >= 0; i--) {
+      grid.appendChild(createDayCell(new Date(year, month - 1, daysInPrevMonth - i), true, todayStr));
+    }
 
-  document.getElementById('btnAddCategory')?.addEventListener('click', () => {
-    const nameInput = document.getElementById('newCatName');
-    const name = nameInput.value.trim();
-    const color = document.getElementById('newCatColorPicker').value.toUpperCase();
+    for (var d = 1; d <= daysInMonth; d++) {
+      grid.appendChild(createDayCell(new Date(year, month, d), false, todayStr));
+    }
 
-    if (!name) {
-      showToast('Inserisci un nome per la categoria');
+    var total = grid.children.length;
+    var rem = (7 - (total % 7)) % 7;
+    for (var n = 1; n <= rem; n++) {
+      grid.appendChild(createDayCell(new Date(year, month + 1, n), true, todayStr));
+    }
+  }
+
+  function createDayCell(dateObj, isOtherMonth, todayStr) {
+    var dateStr = formatDateISO(dateObj);
+    var cell = document.createElement('div');
+    cell.className = 'day-cell';
+    if (isOtherMonth) cell.className += ' other-month';
+    if (dateStr === todayStr) cell.className += ' today';
+
+    var numEl = document.createElement('div');
+    numEl.className = 'day-number';
+    numEl.textContent = String(dateObj.getDate());
+    cell.appendChild(numEl);
+
+    var dotsWrap = document.createElement('div');
+    dotsWrap.className = 'dots-container';
+    var dayEvents = getEventsForDate(dateStr);
+
+    for (var i = 0; i < dayEvents.length; i++) {
+      var ev = dayEvents[i];
+      var cat = findCategory(ev.categoryId) || state.categories[0];
+      var dot = document.createElement('span');
+      dot.className = 'cat-dot';
+      dot.style.backgroundColor = cat ? cat.color : '#D0BCFF';
+      dot.title = (ev.startTime || '') + ' - ' + (ev.title || '');
+      dotsWrap.appendChild(dot);
+    }
+
+    cell.appendChild(dotsWrap);
+    cell.addEventListener('click', function () {
+      openDayModal(dateStr);
+    });
+    return cell;
+  }
+
+  function findCategory(id) {
+    for (var i = 0; i < state.categories.length; i++) {
+      if (state.categories[i].id === id) return state.categories[i];
+    }
+    return null;
+  }
+
+  function getEventsForDate(dateStr) {
+    return state.events
+      .filter(function (ev) { return ev.date === dateStr; })
+      .filter(function (ev) { return state.filterCategory === 'all' || ev.categoryId === state.filterCategory; })
+      .sort(function (a, b) { return (a.startTime || '00:00').localeCompare(b.startTime || '00:00'); });
+  }
+
+  function openDayModal(dateStr) {
+    state.selectedDateStr = dateStr;
+    var quickDate = document.getElementById('quickDateInput');
+    if (quickDate) quickDate.value = dateStr;
+
+    var parts = dateStr.split('-');
+    var dateObj = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+
+    var wdEl = document.getElementById('dayModalWeekday');
+    var dtEl = document.getElementById('dayModalDateTitle');
+    if (wdEl) wdEl.textContent = new Intl.DateTimeFormat('it-IT', { weekday: 'long' }).format(dateObj);
+    if (dtEl) dtEl.textContent = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long', year: 'numeric' }).format(dateObj);
+
+    var container = document.getElementById('dayEventsContainer');
+    if (!container) return;
+    container.innerHTML = '';
+
+    var events = getEventsForDate(dateStr);
+    if (events.length === 0) {
+      container.innerHTML = '<div class="empty-day-state"><p>Nessun appuntamento in programma per questa giornata.</p></div>';
+    } else {
+      for (var i = 0; i < events.length; i++) {
+        (function (ev) {
+          var cat = findCategory(ev.categoryId) || { name: 'Generale', color: '#D0BCFF' };
+          var card = document.createElement('article');
+          card.className = 'day-event-card';
+          card.style.setProperty('--cat-color', cat.color);
+          card.style.backgroundColor = hexToPastelRgba(cat.color, 0.22);
+
+          var timeRange = ev.endTime ? (ev.startTime + ' – ' + ev.endTime) : ev.startTime;
+          card.innerHTML =
+            '<div class="event-card-top">' +
+              '<span class="event-time-badge" style="background:' + cat.color + '">' +
+                '<span class="material-symbols-rounded" style="font-size:16px">schedule</span>' +
+                escapeHtml(timeRange) +
+              '</span>' +
+              '<span class="event-cat-pill">' + escapeHtml(cat.name) + '</span>' +
+            '</div>' +
+            '<h4 class="event-full-title">' + escapeHtml(ev.title) + '</h4>' +
+            (ev.location ? '<div class="event-location-line"><span class="material-symbols-rounded" style="font-size:17px">location_on</span>' + escapeHtml(ev.location) + '</div>' : '') +
+            (ev.notes ? '<p class="event-full-notes">' + escapeHtml(ev.notes) + '</p>' : '');
+
+          card.addEventListener('click', function () {
+            closeModal('dayModalBackdrop');
+            openEventFormModal(ev);
+          });
+          container.appendChild(card);
+        })(events[i]);
+      }
+    }
+    openModal('dayModalBackdrop');
+  }
+
+  function openEventFormModal(existingEvent, prefillDate) {
+    var form = document.getElementById('eventForm');
+    if (form) form.reset();
+    var statusBanner = document.getElementById('aiStatusBanner');
+    if (statusBanner) statusBanner.classList.add('hidden');
+    renderCategoriesUI();
+
+    var btnDelete = document.getElementById('btnDeleteEvent');
+    if (existingEvent) {
+      document.getElementById('eventModalTitle').textContent = 'Modifica Appuntamento';
+      document.getElementById('eventId').value = existingEvent.id;
+      document.getElementById('eventTitle').value = existingEvent.title || '';
+      document.getElementById('eventDate').value = existingEvent.date || state.selectedDateStr;
+      document.getElementById('eventStartTime').value = existingEvent.startTime || '09:00';
+      document.getElementById('eventEndTime').value = existingEvent.endTime || '';
+      document.getElementById('eventCategory').value = existingEvent.categoryId || state.categories[0].id;
+      document.getElementById('eventLocation').value = existingEvent.location || '';
+      document.getElementById('eventNotes').value = existingEvent.notes || '';
+      if (btnDelete) btnDelete.classList.remove('hidden');
+    } else {
+      document.getElementById('eventModalTitle').textContent = 'Nuovo Appuntamento';
+      document.getElementById('eventId').value = '';
+      document.getElementById('eventDate').value = prefillDate || state.selectedDateStr || formatDateISO(new Date());
+      document.getElementById('eventStartTime').value = '09:00';
+      document.getElementById('eventEndTime').value = '10:00';
+      if (btnDelete) btnDelete.classList.add('hidden');
+    }
+    openModal('eventModalBackdrop');
+  }
+
+  function initColorWheel() {
+    var canvas = document.getElementById('colorWheelCanvas');
+    if (!canvas || !canvas.getContext) return;
+    var ctx = canvas.getContext('2d');
+    var radius = canvas.width / 2;
+
+    for (var angle = 0; angle < 360; angle++) {
+      var sAng = ((angle - 1) * Math.PI) / 180;
+      var eAng = ((angle + 1) * Math.PI) / 180;
+      ctx.beginPath();
+      ctx.moveTo(radius, radius);
+      ctx.arc(radius, radius, radius, sAng, eAng);
+      ctx.closePath();
+      var grad = ctx.createRadialGradient(radius, radius, 6, radius, radius, radius);
+      grad.addColorStop(0, '#FFFFFF');
+      grad.addColorStop(0.55, 'hsl(' + angle + ', 85%, 78%)');
+      grad.addColorStop(1, 'hsl(' + angle + ', 85%, 55%)');
+      ctx.fillStyle = grad;
+      ctx.fill();
+    }
+
+    var isPicking = false;
+    function pickAt(cx, cy) {
+      var rect = canvas.getBoundingClientRect();
+      var x = Math.max(0, Math.min(canvas.width - 1, Math.round(((cx - rect.left) / rect.width) * canvas.width)));
+      var y = Math.max(0, Math.min(canvas.height - 1, Math.round(((cy - rect.top) / rect.height) * canvas.height)));
+      var px = ctx.getImageData(x, y, 1, 1).data;
+      if (px[3] === 0) return;
+      setPickedCategoryColor(rgbToHex(px[0], px[1], px[2]));
+    }
+
+    canvas.addEventListener('pointerdown', function (e) { isPicking = true; pickAt(e.clientX, e.clientY); });
+    window.addEventListener('pointermove', function (e) { if (isPicking) pickAt(e.clientX, e.clientY); });
+    window.addEventListener('pointerup', function () { isPicking = false; });
+
+    var picker = document.getElementById('newCatColorPicker');
+    if (picker) {
+      picker.addEventListener('input', function (e) { setPickedCategoryColor(e.target.value.toUpperCase()); });
+    }
+  }
+
+  function setPickedCategoryColor(hex) {
+    var picker = document.getElementById('newCatColorPicker');
+    var label = document.getElementById('newCatHexLabel');
+    var dot = document.getElementById('wheelPreviewDot');
+    if (picker) picker.value = hex;
+    if (label) label.textContent = hex;
+    if (dot) dot.style.backgroundColor = hex;
+  }
+
+  function renderCategoriesUI() {
+    var filterSelect = document.getElementById('categoryFilter');
+    var eventCatSelect = document.getElementById('eventCategory');
+    var settingsList = document.getElementById('categoriesList');
+
+    if (filterSelect) {
+      var prevF = filterSelect.value;
+      filterSelect.innerHTML = '<option value="all">Tutte le categorie</option>';
+      for (var i = 0; i < state.categories.length; i++) {
+        var c = state.categories[i];
+        var optF = document.createElement('option');
+        optF.value = c.id;
+        optF.textContent = '● ' + c.name;
+        filterSelect.appendChild(optF);
+      }
+      if (prevF) filterSelect.value = prevF;
+    }
+
+    if (eventCatSelect) {
+      var prevE = eventCatSelect.value;
+      eventCatSelect.innerHTML = '';
+      for (var j = 0; j < state.categories.length; j++) {
+        var cj = state.categories[j];
+        var optE = document.createElement('option');
+        optE.value = cj.id;
+        optE.textContent = cj.name;
+        eventCatSelect.appendChild(optE);
+      }
+      if (prevE) eventCatSelect.value = prevE;
+    }
+
+    if (settingsList) {
+      settingsList.innerHTML = '';
+      for (var k = 0; k < state.categories.length; k++) {
+        (function (cat) {
+          var row = document.createElement('div');
+          row.className = 'category-item-row';
+          row.innerHTML =
+            '<div class="category-item-left">' +
+              '<span class="category-swatch" style="background:' + cat.color + '"></span>' +
+              '<span>' + escapeHtml(cat.name) + '</span>' +
+            '</div>' +
+            (state.categories.length > 1
+              ? '<button type="button" class="icon-btn" aria-label="Elimina categoria"><span class="material-symbols-rounded" style="font-size:20px">delete</span></button>'
+              : '');
+
+          var delBtn = row.querySelector('button');
+          if (delBtn) {
+            delBtn.addEventListener('click', function () {
+              state.categories = state.categories.filter(function (item) { return item.id !== cat.id; });
+              saveCategories();
+              renderCategoriesUI();
+              renderCalendar();
+              showToast('Categoria rimossa');
+            });
+          }
+          settingsList.appendChild(row);
+        })(state.categories[k]);
+      }
+    }
+  }
+
+  async function handleAIImageUpload(file) {
+    if (!file) return;
+    var statusEl = document.getElementById('aiStatusBanner');
+    if (statusEl) {
+      statusEl.classList.remove('hidden');
+      statusEl.textContent = '✨ Analisi immagine in corso...';
+    }
+
+    var geminiKey = state.settings.geminiKey;
+    var groqKey = state.settings.groqKey;
+    var aiProvider = state.settings.aiProvider;
+
+    if (!geminiKey && !groqKey) {
+      if (statusEl) statusEl.textContent = '⚠️ Inserisci una chiave API Gemini o Groq nelle Impostazioni.';
       return;
     }
 
-    state.categories.push({
-      id: 'cat_' + Date.now(),
-      name,
-      color
-    });
-    saveCategories();
-    nameInput.value = '';
-    renderCategoriesUI();
-    renderCalendar();
-    showToast('Categoria aggiunta');
-  });
+    try {
+      var dataUrl = await resizeImageToBase64(file, 1280);
+      var base64Clean = dataUrl.split(',')[1];
+      var catList = state.categories.map(function (c) { return c.id + ' (' + c.name + ')'; }).join(', ');
+      var todayIso = formatDateISO(new Date());
 
-  document.getElementById('btnSaveApiKeys')?.addEventListener('click', () => {
-    state.settings.aiProvider = document.getElementById('aiProviderSelect').value;
-    state.settings.geminiKey = document.getElementById('geminiApiKey').value.trim();
-    state.settings.groqKey = document.getElementById('groqApiKey').value.trim();
-    saveSettings();
-    showToast('Configurazione AI salvata');
-  });
+      var prompt =
+        'Estrai i dati dell\'appuntamento dall\'immagine. Oggi è ' + todayIso + '. ' +
+        'Rispondi SOLO con JSON valido: {"title":"","date":"YYYY-MM-DD","startTime":"HH:MM","endTime":"HH:MM","location":"","notes":"","categoryId":"scegli tra: ' + catList + '"}';
 
-  document.querySelectorAll('[data-close-modal]').forEach(btn => {
-    btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
-  });
+      var extracted = null;
+      if (aiProvider === 'gemini' || (aiProvider === 'auto' && geminiKey)) {
+        try {
+          extracted = await callGeminiWithFallback(geminiKey, base64Clean, 'image/jpeg', prompt);
+        } catch (err) {
+          if (aiProvider === 'auto' && groqKey) {
+            extracted = await callGroqWithFallback(groqKey, dataUrl, prompt);
+          } else {
+            throw err;
+          }
+        }
+      } else if (groqKey) {
+        extracted = await callGroqWithFallback(groqKey, dataUrl, prompt);
+      }
 
-  document.querySelectorAll('.sheet-backdrop').forEach(backdrop => {
-    backdrop.addEventListener('click', e => {
-      if (e.target === backdrop) closeModal(backdrop.id);
-    });
-  });
-}
-
-function formatDateISO(date) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-function rgbToHex(r, g, b) {
-  return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
-}
-
-function hexToPastelRgba(hex, alpha = 0.2) {
-  const clean = (hex || '#D0BCFF').replace('#', '');
-  const bigint = parseInt(clean, 16);
-  const r = (bigint >> 16) & 255;
-  const g = (bigint >> 8) & 255;
-  const b = bigint & 255;
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
-
-function escapeHtml(str) {
-  const div = document.createElement('div');
-  div.textContent = str || '';
-  return div.innerHTML;
-}
-
-function showToast(message) {
-  const toast = document.getElementById('toast');
-  if (!toast) return;
-  toast.textContent = message;
-  toast.classList.remove('hidden');
-  clearTimeout(window._toastTimer);
-  window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 2600);
-}
-
-function registerServiceWorker() {
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+      if (extracted) {
+        if (extracted.title) document.getElementById('eventTitle').value = extracted.title;
+        if (extracted.date && /^\d{4}-\d{2}-\d{2}$/.test(extracted.date)) document.getElementById('eventDate').value = extracted.date;
+        if (extracted.startTime && /^\d{2}:\d{2}$/.test(extracted.startTime)) document.getElementById('eventStartTime').value = extracted.startTime;
+        if (extracted.endTime && /^\d{2}:\d{2}$/.test(extracted.endTime)) document.getElementById('eventEndTime').value = extracted.endTime;
+        if (extracted.location) document.getElementById('eventLocation').value = extracted.location;
+        if (extracted.notes) document.getElementById('eventNotes').value = extracted.notes;
+        if (extracted.categoryId && findCategory(extracted.categoryId)) document.getElementById('eventCategory').value = extracted.categoryId;
+        if (statusEl) statusEl.textContent = '✅ Dati estratti! Controlla e salva.';
+      }
+    } catch (e) {
+      if (statusEl) statusEl.textContent = '❌ Errore AI: ' + (e.message || 'Controlla la chiave API.');
+    }
   }
-}
+
+  async function callGeminiWithFallback(apiKey, base64Data, mimeType, prompt) {
+    var models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+    var lastErr = null;
+    for (var i = 0; i < models.length; i++) {
+      try {
+        var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + models[i] + ':generateContent?key=' + encodeURIComponent(apiKey);
+        var res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: base64Data } }] }],
+            generationConfig: { temperature: 0.1, responseMimeType: 'application/json' }
+          })
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        var data = await res.json();
+        var raw = (((data.candidates || [])[0] || {}).content || {}).parts;
+        return parseCleanJSON((raw && raw[0] && raw[0].text) || '');
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    throw lastErr || new Error('Gemini non disponibile');
+  }
+
+  async function callGroqWithFallback(apiKey, dataUrl, prompt) {
+    var models = [
+      'meta-llama/llama-4-scout-17b-16e-instruct',
+      'meta-llama/llama-4-maverick-17b-128e-instruct',
+      'llama-3.2-90b-vision-preview'
+    ];
+    var lastErr = null;
+    for (var i = 0; i < models.length; i++) {
+      try {
+        var res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
+          body: JSON.stringify({
+            model: models[i],
+            temperature: 0.1,
+            response_format: { type: 'json_object' },
+            messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: dataUrl } }] }]
+          })
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        var data = await res.json();
+        var raw = (((data.choices || [])[0] || {}).message || {}).content || '';
+        return parseCleanJSON(raw);
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    throw lastErr || new Error('Groq non disponibile');
+  }
+
+  function parseCleanJSON(text) {
+    return JSON.parse(text.replace(/```json/gi, '').replace(/```/g, '').trim());
+  }
+
+  function resizeImageToBase64(file, maxSide) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function (e) {
+        var img = new Image();
+        img.onload = function () {
+          var w = img.width;
+          var h = img.height;
+          if (w > maxSide || h > maxSide) {
+            if (w > h) { h = Math.round((h * maxSide) / w); w = maxSide; }
+            else { w = Math.round((w * maxSide) / h); h = maxSide; }
+          }
+          var c = document.createElement('canvas');
+          c.width = w;
+          c.height = h;
+          c.getContext('2d').drawImage(img, 0, 0, w, h);
+          resolve(c.toDataURL('image/jpeg', 0.85));
+        };
+        img.onerror = reject;
+        img.src = e.target.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function initSwipeToCloseModals() {
+    var sheets = document.querySelectorAll('.bottom-sheet');
+    for (var i = 0; i < sheets.length; i++) {
+      (function (sheet) {
+        var handle = sheet.querySelector('[data-drag-handle]');
+        var backdrop = sheet.parentElement;
+        if (!handle || !backdrop) return;
+        var startY = 0;
+        var deltaY = 0;
+        var dragging = false;
+
+        function onStart(y) { dragging = true; startY = y; deltaY = 0; sheet.style.transition = 'none'; }
+        function onMove(y) {
+          if (!dragging) return;
+          var d = y - startY;
+          if (d > 0) { deltaY = d; sheet.style.transform = 'translateY(' + d + 'px)'; }
+        }
+        function onEnd() {
+          if (!dragging) return;
+          dragging = false;
+          sheet.style.transition = 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)';
+          if (deltaY > 110) {
+            sheet.style.transform = 'translateY(100%)';
+            setTimeout(function () { closeModal(backdrop.id); sheet.style.transform = ''; }, 220);
+          } else {
+            sheet.style.transform = 'translateY(0)';
+          }
+        }
+
+        handle.addEventListener('touchstart', function (e) { onStart(e.touches[0].clientY); }, { passive: true });
+        handle.addEventListener('touchmove', function (e) { onMove(e.touches[0].clientY); }, { passive: true });
+        handle.addEventListener('touchend', onEnd);
+        handle.addEventListener('mousedown', function (e) {
+          onStart(e.clientY);
+          function mm(ev) { onMove(ev.clientY); }
+          function mu() { onEnd(); window.removeEventListener('mousemove', mm); window.removeEventListener('mouseup', mu); }
+          window.addEventListener('mousemove', mm);
+          window.addEventListener('mouseup', mu);
+        });
+      })(sheets[i]);
+    }
+  }
+
+  function openModal(id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.classList.remove('hidden');
+    var sheet = el.querySelector('.bottom-sheet');
+    if (sheet) sheet.style.transform = 'translateY(0)';
+  }
+
+  function closeModal(id) {
+    var el = document.getElementById(id);
+    if (el) el.classList.add('hidden');
+  }
+
+  function onClick(id, fn) {
+    var el = document.getElementById(id);
+    if (el) el.addEventListener('click', fn);
+  }
+
+  function bindEvents() {
+    onClick('prevMonth', function () { state.currentDate.setMonth(state.currentDate.getMonth() - 1); renderCalendar(); });
+    onClick('nextMonth', function () { state.currentDate.setMonth(state.currentDate.getMonth() + 1); renderCalendar(); });
+    onClick('btnToday', function () { state.currentDate = new Date(); renderCalendar(); });
+
+    var quickDate = document.getElementById('quickDateInput');
+    if (quickDate) {
+      quickDate.addEventListener('change', function (e) {
+        var val = e.target.value;
+        if (!val) return;
+        var p = val.split('-');
+        state.currentDate = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+        renderCalendar();
+        openDayModal(val);
+      });
+    }
+
+    var catFilter = document.getElementById('categoryFilter');
+    if (catFilter) {
+      catFilter.addEventListener('change', function (e) {
+        state.filterCategory = e.target.value;
+        renderCalendar();
+      });
+    }
+
+    onClick('fabAdd', function () { openEventFormModal(null, state.selectedDateStr); });
+    onClick('btnAddFromDay', function () { closeModal('dayModalBackdrop'); openEventFormModal(null, state.selectedDateStr); });
+
+    var aiImg = document.getElementById('aiImageInput');
+    if (aiImg) {
+      aiImg.addEventListener('change', function (e) {
+        var f = e.target.files && e.target.files[0];
+        if (f) handleAIImageUpload(f);
+        e.target.value = '';
+      });
+    }
+
+    var evForm = document.getElementById('eventForm');
+    if (evForm) {
+      evForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var id = document.getElementById('eventId').value;
+        var evObj = {
+          id: id || ('ev_' + Date.now()),
+          title: document.getElementById('eventTitle').value.trim(),
+          date: document.getElementById('eventDate').value,
+          startTime: document.getElementById('eventStartTime').value,
+          endTime: document.getElementById('eventEndTime').value,
+          categoryId: document.getElementById('eventCategory').value,
+          location: document.getElementById('eventLocation').value.trim(),
+          notes: document.getElementById('eventNotes').value.trim()
+        };
+
+        if (id) {
+          for (var i = 0; i < state.events.length; i++) {
+            if (state.events[i].id === id) { state.events[i] = evObj; break; }
+          }
+        } else {
+          state.events.push(evObj);
+        }
+
+        saveEvents();
+        var p = evObj.date.split('-');
+        state.currentDate = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+        renderCalendar();
+        closeModal('eventModalBackdrop');
+        openDayModal(evObj.date);
+        showToast('Appuntamento salvato');
+      });
+    }
+
+    onClick('btnDeleteEvent', function () {
+      var id = document.getElementById('eventId').value;
+      var date = document.getElementById('eventDate').value;
+      state.events = state.events.filter(function (ev) { return ev.id !== id; });
+      saveEvents();
+      renderCalendar();
+      closeModal('eventModalBackdrop');
+      openDayModal(date);
+      showToast('Appuntamento eliminato');
+    });
+
+    onClick('btnSettings', function () { openModal('settingsModalBackdrop'); });
+
+    var tOpts = document.querySelectorAll('.theme-option');
+    for (var i = 0; i < tOpts.length; i++) {
+      tOpts[i].addEventListener('click', function () {
+        applyTheme(this.getAttribute('data-theme-value'));
+      });
+    }
+
+    onClick('btnAddCategory', function () {
+      var nameInput = document.getElementById('newCatName');
+      var name = nameInput ? nameInput.value.trim() : '';
+      var color = document.getElementById('newCatColorPicker').value.toUpperCase();
+      if (!name) { showToast('Inserisci un nome per la categoria'); return; }
+      state.categories.push({ id: 'cat_' + Date.now(), name: name, color: color });
+      saveCategories();
+      nameInput.value = '';
+      renderCategoriesUI();
+      renderCalendar();
+      showToast('Categoria aggiunta');
+    });
+
+    onClick('btnSaveApiKeys', function () {
+      state.settings.aiProvider = document.getElementById('aiProviderSelect').value;
+      state.settings.geminiKey = document.getElementById('geminiApiKey').value.trim();
+      state.settings.groqKey = document.getElementById('groqApiKey').value.trim();
+      saveSettings();
+      showToast('Configurazione AI salvata');
+    });
+
+    var closeBtns = document.querySelectorAll('[data-close-modal]');
+    for (var j = 0; j < closeBtns.length; j++) {
+      closeBtns[j].addEventListener('click', function () {
+        closeModal(this.getAttribute('data-close-modal'));
+      });
+    }
+
+    var backdrops = document.querySelectorAll('.sheet-backdrop');
+    for (var k = 0; k < backdrops.length; k++) {
+      backdrops[k].addEventListener('click', function (e) {
+        if (e.target === this) closeModal(this.id);
+      });
+    }
+  }
+
+  function formatDateISO(date) {
+    var y = date.getFullYear();
+    var m = String(date.getMonth() + 1);
+    if (m.length < 2) m = '0' + m;
+    var d = String(date.getDate());
+    if (d.length < 2) d = '0' + d;
+    return y + '-' + m + '-' + d;
+  }
+
+  function rgbToHex(r, g, b) {
+    return '#' + [r, g, b].map(function (v) {
+      var s = v.toString(16);
+      return s.length < 2 ? '0' + s : s;
+    }).join('').toUpperCase();
+  }
+
+  function hexToPastelRgba(hex, alpha) {
+    var clean = (hex || '#D0BCFF').replace('#', '');
+    var bigint = parseInt(clean, 16);
+    var r = (bigint >> 16) & 255;
+    var g = (bigint >> 8) & 255;
+    var b = bigint & 255;
+    return 'rgba(' + r + ', ' + g + ', ' + b + ', ' + alpha + ')';
+  }
+
+  function escapeHtml(str) {
+    var div = document.createElement('div');
+    div.textContent = str || '';
+    return div.innerHTML;
+  }
+
+  function showToast(msg) {
+    var toast = document.getElementById('toast');
+    if (!toast) return;
+    toast.textContent = msg;
+    toast.classList.remove('hidden');
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(function () { toast.classList.add('hidden'); }, 2600);
+  }
+})();
