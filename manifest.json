@@ -1,0 +1,17 @@
+{
+  "name": "KawaiiCal — Agenda Expressive",
+  "short_name": "KawaiiCal",
+  "description": "Calendario appuntamenti Material Expressive con assistente AI",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#FAF7FF",
+  "theme_color": "#D0BCFF",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect x='14' y='22' width='92' height='84' rx='26' fill='%23D0BCFF'/%3E%3Cpath d='M14 48 C14 33.6 25.6 22 40 22 L80 22 C94.4 22 106 33.6 106 48 L106 54 L14 54 Z' fill='%239A82DB'/%3E%3Crect x='34' y='12' width='10' height='20' rx='5' fill='%236750A4'/%3E%3Crect x='76' y='12' width='10' height='20' rx='5' fill='%236750A4'/%3E%3Ccircle cx='44' cy='74' r='5.5' fill='%23381E72'/%3E%3Ccircle cx='76' cy='74' r='5.5' fill='%23381E72'/%3E%3Ccircle cx='42.5' cy='72.5' r='1.8' fill='%23FFFFFF'/%3E%3Ccircle cx='74.5' cy='72.5' r='1.8' fill='%23FFFFFF'/%3E%3Cellipse cx='33' cy='81' rx='5' ry='3' fill='%23FFB4AB' opacity='0.85'/%3E%3Cellipse cx='87' cy='81' rx='5' ry='3' fill='%23FFB4AB' opacity='0.85'/%3E%3Cpath d='M54 80 Q60 87 66 80' stroke='%23381E72' stroke-width='3.5' stroke-linecap='round' fill='none'/%3E%3C/svg%3E",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

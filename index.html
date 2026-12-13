@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="it" data-theme="auto">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#EADDFF" />
+  <title>KawaiiCal — Calendario Expressive</title>
+  <link rel="manifest" href="manifest.json" />
+  <!-- Favicon Kawaii Lilla SVG -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect x='14' y='22' width='92' height='84' rx='26' fill='%23D0BCFF'/%3E%3Cpath d='M14 48 C14 33.6 25.6 22 40 22 L80 22 C94.4 22 106 33.6 106 48 L106 54 L14 54 Z' fill='%239A82DB'/%3E%3Crect x='34' y='12' width='10' height='20' rx='5' fill='%236750A4'/%3E%3Crect x='76' y='12' width='10' height='20' rx='5' fill='%236750A4'/%3E%3Ccircle cx='44' cy='74' r='5.5' fill='%23381E72'/%3E%3Ccircle cx='76' cy='74' r='5.5' fill='%23381E72'/%3E%3Ccircle cx='42.5' cy='72.5' r='1.8' fill='%23FFFFFF'/%3E%3Ccircle cx='74.5' cy='72.5' r='1.8' fill='%23FFFFFF'/%3E%3Cellipse cx='33' cy='81' rx='5' ry='3' fill='%23FFB4AB' opacity='0.8'/%3E%3Cellipse cx='87' cy='81' rx='5' ry='3' fill='%23FFB4AB' opacity='0.8'/%3E%3Cpath d='M54 80 Q60 87 66 80' stroke='%23381E72' stroke-width='3.5' stroke-linecap='round' fill='none'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top App Bar -->
+    <header class="top-bar">
+      <div class="brand">
+        <!-- Icona Calendario Kawaii Lilla -->
+        <svg class="kawaii-logo" viewBox="0 0 120 120" aria-hidden="true">
+          <rect x="14" y="22" width="92" height="84" rx="26" fill="#D0BCFF" />
+          <path d="M14 48 C14 33.6 25.6 22 40 22 L80 22 C94.4 22 106 33.6 106 48 L106 54 L14 54 Z" fill="#9A82DB" />
+          <rect x="34" y="12" width="10" height="20" rx="5" fill="#6750A4" />
+          <rect x="76" y="12" width="10" height="20" rx="5" fill="#6750A4" />
+          <circle cx="44" cy="74" r="5.5" fill="#381E72" />
+          <circle cx="76" cy="74" r="5.5" fill="#381E72" />
+          <circle cx="42.5" cy="72.5" r="1.8" fill="#FFFFFF" />
+          <circle cx="74.5" cy="72.5" r="1.8" fill="#FFFFFF" />
+          <ellipse cx="33" cy="81" rx="5" ry="3" fill="#FFB4AB" opacity="0.85" />
+          <ellipse cx="87" cy="81" rx="5" ry="3" fill="#FFB4AB" opacity="0.85" />
+          <path d="M54 80 Q60 87 66 80" stroke="#381E72" stroke-width="3.5" stroke-linecap="round" fill="none" />
+        </svg>
+        <div>
+          <h1 class="app-title">KawaiiCal</h1>
+          <span class="app-subtitle">Agenda Expressive</span>
+        </div>
+      </div>
+
+      <button id="btnSettings" class="icon-btn tonal-btn" aria-label="Impostazioni" title="Impostazioni">
+        <span class="material-symbols-rounded">settings</span>
+      </button>
+    </header>
+
+    <!-- Barra Controlli Rapidi: Salto Data + Filtro Categoria -->
+    <section class="quick-controls" aria-label="Controlli rapidi">
+      <div class="control-pill">
+        <span class="material-symbols-rounded">event</span>
+        <label for="quickDateInput" class="sr-only">Vai alla data</label>
+        <input type="date" id="quickDateInput" title="Vai velocemente a una data" />
+      </div>
+
+      <div class="control-pill">
+        <span class="material-symbols-rounded">filter_list</span>
+        <label for="categoryFilter" class="sr-only">Filtra per categoria</label>
+        <select id="categoryFilter" title="Filtra appuntamenti per categoria">
+          <option value="all">Tutte le categorie</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- Navigazione Mese -->
+    <main class="calendar-card">
+      <div class="month-header">
+        <button id="prevMonth" class="icon-btn" aria-label="Mese precedente">
+          <span class="material-symbols-rounded">chevron_left</span>
+        </button>
+        <div class="month-title-group">
+          <h2 id="currentMonthLabel">Dicembre 2026</h2>
+          <button id="btnToday" class="chip-btn">Oggi</button>
+        </div>
+        <button id="nextMonth" class="icon-btn" aria-label="Mese successivo">
+          <span class="material-symbols-rounded">chevron_right</span>
+        </button>
+      </div>
+
+      <div class="weekdays-grid">
+        <div>Lun</div>
+        <div>Mar</div>
+        <div>Mer</div>
+        <div>Gio</div>
+        <div>Ven</div>
+        <div>Sab</div>
+        <div>Dom</div>
+      </div>
+
+      <div id="calendarGrid" class="days-grid" role="grid"></div>
+    </main>
+
+    <!-- FAB Flottante + -->
+    <button id="fabAdd" class="fab" aria-label="Nuovo appuntamento" title="Nuovo appuntamento">
+      <span class="material-symbols-rounded">add</span>
+    </button>
+  </div>
+
+  <!-- =========================================================
+       BOTTOM SHEET / MODALE 1: VISTA GIORNALIERA
+  ========================================================== -->
+  <div id="dayModalBackdrop" class="sheet-backdrop hidden" data-modal="dayModal">
+    <div id="dayModal" class="bottom-sheet" role="dialog" aria-modal="true">
+      <div class="sheet-handle-area" data-drag-handle>
+        <div class="sheet-handle"></div>
+      </div>
+      <div class="sheet-header">
+        <div>
+          <span id="dayModalWeekday" class="eyebrow">Domenica</span>
+          <h3 id="dayModalDateTitle">13 Dicembre 2026</h3>
+        </div>
+        <button id="btnAddFromDay" class="filled-btn">
+          <span class="material-symbols-rounded">add</span>
+          Aggiungi
+        </button>
+      </div>
+      <div id="dayEventsContainer" class="sheet-body day-events-list"></div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       BOTTOM SHEET / MODALE 2: NUOVO / MODIFICA APPUNTAMENTO + AI
+  ========================================================== -->
+  <div id="eventModalBackdrop" class="sheet-backdrop hidden" data-modal="eventModal">
+    <div id="eventModal" class="bottom-sheet" role="dialog" aria-modal="true">
+      <div class="sheet-handle-area" data-drag-handle>
+        <div class="sheet-handle"></div>
+      </div>
+      <div class="sheet-header">
+        <h3 id="eventModalTitle">Nuovo Appuntamento</h3>
+        <button type="button" class="icon-btn" data-close-modal="eventModalBackdrop" aria-label="Chiudi">
+          <span class="material-symbols-rounded">close</span>
+        </button>
+      </div>
+
+      <div class="sheet-body">
+        <!-- Sezione Assistente Virtuale AI (Foto / Screenshot) -->
+        <div class="ai-scanner-card">
+          <div class="ai-scanner-info">
+            <span class="material-symbols-rounded ai-sparkle">auto_awesome</span>
+            <div>
+              <strong>Compila con Assistente AI</strong>
+              <p>Carica una foto di un biglietto o uno screenshot di una mail</p>
+            </div>
+          </div>
+          <div class="ai-scanner-actions">
+            <label class="tonal-btn file-upload-btn">
+              <span class="material-symbols-rounded">photo_camera</span>
+              <span>Foto / Immagine</span>
+              <input type="file" id="aiImageInput" accept="image/*" hidden />
+            </label>
+          </div>
+          <div id="aiStatusBanner" class="ai-status hidden"></div>
+        </div>
+
+        <form id="eventForm" class="expressive-form">
+          <input type="hidden" id="eventId" />
+
+          <div class="form-group">
+            <label for="eventTitle">Titolo appuntamento *</label>
+            <input type="text" id="eventTitle" placeholder="Es. Visita dentistica, Riunione progetto..." required />
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="eventDate">Data *</label>
+              <input type="date" id="eventDate" required />
+            </div>
+            <div class="form-group">
+              <label for="eventCategory">Categoria *</label>
+              <select id="eventCategory" required></select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="eventStartTime">Ora inizio *</label>
+              <input type="time" id="eventStartTime" value="09:00" required />
+            </div>
+            <div class="form-group">
+              <label for="eventEndTime">Ora fine</label>
+              <input type="time" id="eventEndTime" value="10:00" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="eventLocation">Luogo (opzionale)</label>
+            <input type="text" id="eventLocation" placeholder="Indirizzo o link videochiamata" />
+          </div>
+
+          <div class="form-group">
+            <label for="eventNotes">Dettagli e note estese</label>
+            <textarea id="eventNotes" rows="3" placeholder="Tutte le informazioni complete dell'appuntamento..."></textarea>
+          </div>
+
+          <div class="form-actions">
+            <button type="button" id="btnDeleteEvent" class="danger-btn hidden">
+              <span class="material-symbols-rounded">delete</span>
+              Elimina
+            </button>
+            <button type="submit" class="filled-btn full-width">
+              <span class="material-symbols-rounded">check</span>
+              Salva Appuntamento
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       BOTTOM SHEET / MODALE 3: IMPOSTAZIONI (TEMI, CATEGORIE, API AI)
+  ========================================================== -->
+  <div id="settingsModalBackdrop" class="sheet-backdrop hidden" data-modal="settingsModal">
+    <div id="settingsModal" class="bottom-sheet" role="dialog" aria-modal="true">
+      <div class="sheet-handle-area" data-drag-handle>
+        <div class="sheet-handle"></div>
+      </div>
+      <div class="sheet-header">
+        <h3>Impostazioni</h3>
+        <button type="button" class="icon-btn" data-close-modal="settingsModalBackdrop" aria-label="Chiudi">
+          <span class="material-symbols-rounded">close</span>
+        </button>
+      </div>
+
+      <div class="sheet-body settings-sections">
+        <!-- 1. Selettore Temi -->
+        <section class="settings-card">
+          <h4><span class="material-symbols-rounded">palette</span> Aspetto e Tema</h4>
+          <div class="theme-selector" role="radiogroup">
+            <button type="button" class="theme-option" data-theme-value="light">
+              <span class="material-symbols-rounded">light_mode</span>
+              <span>Chiaro Pastello</span>
+            </button>
+            <button type="button" class="theme-option" data-theme-value="dark">
+              <span class="material-symbols-rounded">dark_mode</span>
+              <span>Scuro OLED</span>
+            </button>
+            <button type="button" class="theme-option" data-theme-value="auto">
+              <span class="material-symbols-rounded">brightness_auto</span>
+              <span>Automatico</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- 2. Gestione Categorie con Ruota Colori -->
+        <section class="settings-card">
+          <h4><span class="material-symbols-rounded">category</span> Categorie & Ruota Colori</h4>
+          <div class="category-creator">
+            <div class="wheel-wrapper">
+              <canvas id="colorWheelCanvas" width="136" height="136" title="Tocca o trascina sulla ruota per scegliere il colore"></canvas>
+              <div id="wheelPreviewDot" class="wheel-preview-dot"></div>
+            </div>
+            <div class="category-creator-fields">
+              <label for="newCatName">Nome nuova categoria</label>
+              <input type="text" id="newCatName" placeholder="Es. Lavoro, Visite, Famiglia..." />
+              <div class="hex-row">
+                <input type="color" id="newCatColorPicker" value="#D0BCFF" title="Selettore fine colore" />
+                <span id="newCatHexLabel">#D0BCFF</span>
+                <button type="button" id="btnAddCategory" class="filled-btn">
+                  <span class="material-symbols-rounded">add</span> Aggiungi
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="categoriesList" class="categories-list"></div>
+        </section>
+
+        <!-- 3. Configurazione Assistenti AI (Gemini & Groq) -->
+        <section class="settings-card">
+          <h4><span class="material-symbols-rounded">smart_toy</span> Assistente AI (Foto & Screenshot)</h4>
+          <p class="settings-hint">
+            Inserisci almeno una chiave API gratuita. L'app utilizza i modelli vision più recenti con fallback automatico per garantire la massima disponibilità.
+          </p>
+
+          <div class="form-group">
+            <label for="aiProviderSelect">Provider AI preferito</label>
+            <select id="aiProviderSelect">
+              <option value="auto">Automatico (Gemini con fallback Groq)</option>
+              <option value="gemini">Google Gemini (gemini-2.5-flash / 2.0-flash)</option>
+              <option value="groq">Groq Cloud (Llama 4 Scout / Maverick Vision)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="geminiApiKey">Google Gemini API Key (Gratuita su Google AI Studio)</label>
+            <input type="password" id="geminiApiKey" placeholder="AIzaSy..." autocomplete="off" />
+          </div>
+
+          <div class="form-group">
+            <label for="groqApiKey">Groq API Key (Gratuita su console.groq.com)</label>
+            <input type="password" id="groqApiKey" placeholder="gsk_..." autocomplete="off" />
+          </div>
+
+          <button type="button" id="btnSaveApiKeys" class="tonal-btn full-width">
+            <span class="material-symbols-rounded">save</span>
+            Salva Configurazione AI
+          </button>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast di notifica -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
