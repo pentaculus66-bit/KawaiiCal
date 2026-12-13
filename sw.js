@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kawaiical-cache-v5';
+const CACHE_NAME = 'kawaiical-cache-v6';
 
 self.addEventListener('install', event => {
   self.skipWaiting();

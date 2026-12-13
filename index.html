@@ -44,7 +44,7 @@
       </button>
     </header>
 
-    <!-- Barra Controlli Rapidi: Salto Data + Filtro Categoria -->
+    <!-- Barra Controlli Rapidi: Salto Data + Filtro Categoria con Pallini -->
     <section class="quick-controls" aria-label="Controlli rapidi">
       <div class="control-pill">
         <span class="material-symbols-rounded">event</span>
@@ -52,12 +52,16 @@
         <input type="date" id="quickDateInput" title="Vai velocemente a una data" />
       </div>
 
-      <div class="control-pill">
-        <span class="material-symbols-rounded">filter_list</span>
-        <label for="categoryFilter" class="sr-only">Filtra per categoria</label>
-        <select id="categoryFilter" title="Filtra appuntamenti per categoria">
-          <option value="all">Tutte le categorie</option>
-        </select>
+      <div class="control-pill custom-dropdown-wrap" id="categoryFilterDropdown">
+        <button type="button" id="categoryFilterTrigger" class="dropdown-trigger" aria-expanded="false" aria-haspopup="listbox">
+          <span class="dropdown-trigger-left">
+            <span class="material-symbols-rounded">filter_list</span>
+            <span id="categoryFilterDot" class="dropdown-dot hidden"></span>
+            <span id="categoryFilterLabel">Tutte le categorie</span>
+          </span>
+          <span class="material-symbols-rounded dropdown-chevron">expand_more</span>
+        </button>
+        <div id="categoryFilterMenu" class="dropdown-menu hidden" role="listbox"></div>
       </div>
     </section>
 

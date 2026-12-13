@@ -323,23 +323,104 @@
     if (dot) dot.style.backgroundColor = hex;
   }
 
+  function updateFilterTriggerUI() {
+    var dot = document.getElementById('categoryFilterDot');
+    var label = document.getElementById('categoryFilterLabel');
+    if (!dot || !label) return;
+
+    if (state.filterCategory === 'all') {
+      dot.classList.add('hidden');
+      dot.style.backgroundColor = '';
+      label.textContent = 'Tutte le categorie';
+    } else {
+      var selected = findCategory(state.filterCategory);
+      if (selected) {
+        dot.classList.remove('hidden');
+        dot.style.backgroundColor = selected.color;
+        label.textContent = selected.name;
+      } else {
+        state.filterCategory = 'all';
+        dot.classList.add('hidden');
+        label.textContent = 'Tutte le categorie';
+      }
+    }
+  }
+
+  function renderCustomFilterMenu() {
+    var menu = document.getElementById('categoryFilterMenu');
+    if (!menu) return;
+    menu.innerHTML = '';
+
+    var allBtn = document.createElement('button');
+    allBtn.type = 'button';
+    allBtn.className = 'dropdown-item' + (state.filterCategory === 'all' ? ' selected' : '');
+    allBtn.setAttribute('role', 'option');
+    allBtn.innerHTML =
+      '<span class="dropdown-item-left">' +
+        '<span class="material-symbols-rounded" style="font-size:18px;color:var(--primary)">apps</span>' +
+        '<span>Tutte le categorie</span>' +
+      '</span>' +
+      (state.filterCategory === 'all' ? '<span class="material-symbols-rounded" style="font-size:18px">check</span>' : '');
+
+    allBtn.addEventListener('click', function () {
+      state.filterCategory = 'all';
+      updateFilterTriggerUI();
+      renderCustomFilterMenu();
+      closeFilterMenu();
+      renderCalendar();
+    });
+    menu.appendChild(allBtn);
+
+    for (var i = 0; i < state.categories.length; i++) {
+      (function (cat) {
+        var isSel = state.filterCategory === cat.id;
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'dropdown-item' + (isSel ? ' selected' : '');
+        btn.setAttribute('role', 'option');
+        btn.innerHTML =
+          '<span class="dropdown-item-left">' +
+            '<span class="cat-dot" style="width:12px;height:12px;background:' + cat.color + '"></span>' +
+            '<span>' + escapeHtml(cat.name) + '</span>' +
+          '</span>' +
+          (isSel ? '<span class="material-symbols-rounded" style="font-size:18px">check</span>' : '');
+
+        btn.addEventListener('click', function () {
+          state.filterCategory = cat.id;
+          updateFilterTriggerUI();
+          renderCustomFilterMenu();
+          closeFilterMenu();
+          renderCalendar();
+        });
+        menu.appendChild(btn);
+      })(state.categories[i]);
+    }
+  }
+
+  function openFilterMenu() {
+    renderCustomFilterMenu();
+    var menu = document.getElementById('categoryFilterMenu');
+    var trigger = document.getElementById('categoryFilterTrigger');
+    if (menu) menu.classList.remove('hidden');
+    if (trigger) trigger.setAttribute('aria-expanded', 'true');
+  }
+
+  function closeFilterMenu() {
+    var menu = document.getElementById('categoryFilterMenu');
+    var trigger = document.getElementById('categoryFilterTrigger');
+    if (menu) menu.classList.add('hidden');
+    if (trigger) trigger.setAttribute('aria-expanded', 'false');
+  }
+
   function renderCategoriesUI() {
-    var filterSelect = document.getElementById('categoryFilter');
+    if (!findCategory(state.filterCategory)) {
+      state.filterCategory = 'all';
+    }
+    updateFilterTriggerUI();
+    renderCustomFilterMenu();
+
     var eventCatSelect = document.getElementById('eventCategory');
     var settingsList = document.getElementById('categoriesList');
-
-    if (filterSelect) {
-      var prevF = filterSelect.value;
-      filterSelect.innerHTML = '<option value="all">Tutte le categorie</option>';
-      for (var i = 0; i < state.categories.length; i++) {
-        var c = state.categories[i];
-        var optF = document.createElement('option');
-        optF.value = c.id;
-        optF.textContent = '● ' + c.name;
-        filterSelect.appendChild(optF);
-      }
-      if (prevF) filterSelect.value = prevF;
-    }
 
     if (eventCatSelect) {
       var prevE = eventCatSelect.value;
@@ -373,6 +454,7 @@
           if (delBtn) {
             delBtn.addEventListener('click', function () {
               state.categories = state.categories.filter(function (item) { return item.id !== cat.id; });
+              if (state.filterCategory === cat.id) state.filterCategory = 'all';
               saveCategories();
               renderCategoriesUI();
               renderCalendar();
@@ -409,7 +491,7 @@
       var todayIso = formatDateISO(new Date());
 
       var prompt =
-        'Estrai i dati dell\'appuntamento dall\'immagine. Oggi è ' + todayIso + '. ' +
+        'Estrai i dati dell'appuntamento dall'immagine. Oggi è ' + todayIso + '. ' +
         'Rispondi SOLO con JSON valido: {"title":"","date":"YYYY-MM-DD","startTime":"HH:MM","endTime":"HH:MM","location":"","notes":"","categoryId":"scegli tra: ' + catList + '"}';
 
       var extracted = null;
@@ -605,13 +687,22 @@
       });
     }
 
-    var catFilter = document.getElementById('categoryFilter');
-    if (catFilter) {
-      catFilter.addEventListener('change', function (e) {
-        state.filterCategory = e.target.value;
-        renderCalendar();
-      });
-    }
+    onClick('categoryFilterTrigger', function (e) {
+      e.stopPropagation();
+      var menu = document.getElementById('categoryFilterMenu');
+      if (menu && !menu.classList.contains('hidden')) {
+        closeFilterMenu();
+      } else {
+        openFilterMenu();
+      }
+    });
+
+    document.addEventListener('click', function (e) {
+      var wrap = document.getElementById('categoryFilterDropdown');
+      if (wrap && !wrap.contains(e.target)) {
+        closeFilterMenu();
+      }
+    });
 
     onClick('fabAdd', function () { openEventFormModal(null, state.selectedDateStr); });
     onClick('btnAddFromDay', function () { closeModal('dayModalBackdrop'); openEventFormModal(null, state.selectedDateStr); });

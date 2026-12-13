@@ -89,6 +89,10 @@ body {
   clip: rect(0, 0, 0, 0);
 }
 
+.hidden {
+  display: none !important;
+}
+
 /* ==========================================================================
    LAYOUT PRINCIPALE (RESPONSIVE SMARTPHONE / TABLET / PC)
 ========================================================================== */
@@ -168,6 +172,7 @@ body {
 }
 
 .control-pill {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -179,7 +184,6 @@ body {
   border-radius: var(--radius-pill);
   padding: 10px 14px;
   box-shadow: var(--shadow-soft);
-  overflow: hidden;
 }
 
 .control-pill .material-symbols-rounded {
@@ -188,8 +192,7 @@ body {
   flex-shrink: 0;
 }
 
-.control-pill input,
-.control-pill select {
+.control-pill input {
   width: 100%;
   min-width: 0;
   max-width: 100%;
@@ -202,8 +205,123 @@ body {
   outline: none;
 }
 
+/* Tendina Categorie Personalizzata con Pallino Colorato a Sinistra */
+.custom-dropdown-wrap {
+  padding: 0;
+}
+
+.dropdown-trigger {
+  width: 100%;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  border-radius: var(--radius-pill);
+  text-align: left;
+}
+
+.dropdown-trigger-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+#categoryFilterLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dropdown-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+}
+
+.dropdown-chevron {
+  color: var(--text-secondary) !important;
+  font-size: 20px !important;
+  transition: transform 0.2s ease;
+}
+
+.dropdown-trigger[aria-expanded="true"] .dropdown-chevron {
+  transform: rotate(180deg);
+}
+
+.dropdown-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 6px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.16);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.dropdown-item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.16s ease;
+}
+
+.dropdown-item:hover {
+  background: var(--bg-surface-container);
+}
+
+.dropdown-item.selected {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.dropdown-item-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.dropdown-item-left span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ==========================================================================
-   CALENDARIO MENSILE (7 COLONNE SEMPRE RIENTRANTI)
+   CALENDARIO MENSILE CON CELLE RETTANGOLARI SLANCIATE
 ========================================================================== */
 .calendar-card {
   width: 100%;
@@ -211,7 +329,7 @@ body {
   max-width: 100%;
   background: var(--bg-surface);
   border-radius: var(--radius-xl);
-  padding: 12px 8px;
+  padding: 14px 10px 16px;
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-soft);
   overflow: hidden;
@@ -219,7 +337,7 @@ body {
 
 @media (min-width: 600px) {
   .calendar-card {
-    padding: 20px;
+    padding: 20px 22px 24px;
   }
 }
 
@@ -228,7 +346,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
   min-width: 0;
 }
 
@@ -243,7 +361,7 @@ body {
 
 #currentMonthLabel {
   font-family: var(--font-display);
-  font-size: clamp(1rem, 3.6vw, 1.4rem);
+  font-size: clamp(1.05rem, 3.6vw, 1.45rem);
   font-weight: 700;
   text-transform: capitalize;
   white-space: nowrap;
@@ -254,7 +372,7 @@ body {
   grid-template-columns: repeat(7, minmax(0, 1fr));
   width: 100%;
   text-align: center;
-  font-size: 0.7rem;
+  font-size: 0.72rem;
   font-weight: 700;
   color: var(--text-secondary);
   margin-bottom: 8px;
@@ -264,7 +382,7 @@ body {
 
 @media (min-width: 600px) {
   .weekdays-grid {
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     letter-spacing: 0.03em;
   }
 }
@@ -278,14 +396,14 @@ body {
 .days-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 3px;
+  gap: 4px;
   width: 100%;
   min-width: 0;
 }
 
 @media (min-width: 480px) {
   .days-grid {
-    gap: 5px;
+    gap: 6px;
   }
 }
 
@@ -295,13 +413,14 @@ body {
   }
 }
 
+/* Celle rettangolari slanciate per valorizzare lo spazio verticale */
 .day-cell {
   min-width: 0;
   width: 100%;
-  height: 48px;
+  height: 76px;
   background: var(--bg-surface-container);
-  border-radius: 12px;
-  padding: 4px 2px;
+  border-radius: 14px;
+  padding: 6px 4px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -315,16 +434,15 @@ body {
 
 @media (min-width: 480px) {
   .day-cell {
-    height: 56px;
+    height: 88px;
     border-radius: var(--radius-md);
-    padding: 6px 4px;
+    padding: 8px 6px;
   }
 }
 
 @media (min-width: 768px) {
   .day-cell {
-    height: auto;
-    min-height: 92px;
+    height: 112px;
     border-radius: var(--radius-lg);
     align-items: flex-start;
     justify-content: space-between;
@@ -349,10 +467,10 @@ body {
 
 .day-number {
   font-family: var(--font-display);
-  font-size: 0.88rem;
+  font-size: 0.92rem;
   font-weight: 700;
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -362,9 +480,9 @@ body {
 
 @media (min-width: 768px) {
   .day-number {
-    font-size: 1rem;
-    width: 28px;
-    height: 28px;
+    font-size: 1.02rem;
+    width: 30px;
+    height: 30px;
   }
 }
 
@@ -378,9 +496,9 @@ body {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 2px;
+  gap: 3px;
   max-width: 100%;
-  padding-bottom: 1px;
+  padding-bottom: 2px;
 }
 
 @media (min-width: 768px) {
@@ -392,8 +510,8 @@ body {
 }
 
 .cat-dot {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   flex-shrink: 0;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
@@ -547,11 +665,6 @@ body {
   justify-content: center;
   opacity: 1;
   transition: opacity 0.25s ease;
-}
-
-.sheet-backdrop.hidden {
-  display: none;
-  opacity: 0;
 }
 
 @media (min-width: 768px) {
@@ -761,10 +874,6 @@ body {
   color: var(--text-primary);
 }
 
-.ai-status.hidden {
-  display: none;
-}
-
 .expressive-form {
   display: flex;
   flex-direction: column;
@@ -822,10 +931,6 @@ body {
   display: flex;
   gap: 10px;
   margin-top: 6px;
-}
-
-.form-actions .hidden {
-  display: none;
 }
 
 /* ==========================================================================
@@ -1001,8 +1106,4 @@ body {
   z-index: 200;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
   white-space: nowrap;
-}
-
-.toast.hidden {
-  display: none;
 }
