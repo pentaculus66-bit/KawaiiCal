@@ -2,7 +2,8 @@
   var STORAGE_KEYS = {
     EVENTS: 'kawaiical_events_v1',
     CATEGORIES: 'kawaiical_categories_v1',
-    SETTINGS: 'kawaiical_settings_v1'
+    SETTINGS: 'kawaiical_settings_v1',
+    FIRED_REMINDERS: 'kawaiical_fired_reminders_v1'
   };
 
   var DEFAULT_CATEGORIES = [
@@ -13,14 +14,173 @@
     { id: 'cat_scadenze', name: 'Scadenze', color: '#FFDAC1' }
   ];
 
+  var BUILTIN_SKINS = [
+    {
+      id: 'lavanda',
+      name: 'Lavanda Kawaii',
+      subtitle: 'Agenda Expressive',
+      logo: { body: '#D0BCFF', header: '#9A82DB', ring: '#6750A4' },
+      light: {
+        bgPage: '#FAF7FF',
+        bgSurface: '#FFFFFF',
+        bgSurfaceContainer: '#F3EDFF',
+        bgSurfaceVariant: '#EDE4FF',
+        primary: '#7B5EA7',
+        onPrimary: '#FFFFFF',
+        primaryContainer: '#EADDFF',
+        onPrimaryContainer: '#28104E',
+        secondaryContainer: '#F5E6F7',
+        onSecondaryContainer: '#331B38'
+      },
+      dark: {
+        bgPage: '#000000',
+        bgSurface: '#121016',
+        bgSurfaceContainer: '#1B1822',
+        bgSurfaceVariant: '#25202E',
+        primary: '#D0BCFF',
+        onPrimary: '#381E72',
+        primaryContainer: '#4A337F',
+        onPrimaryContainer: '#EADDFF',
+        secondaryContainer: '#38283D',
+        onSecondaryContainer: '#F4D9FA'
+      }
+    },
+    {
+      id: 'menta',
+      name: 'Menta Boschi',
+      subtitle: 'Agenda Expressive',
+      logo: { body: '#A8E6CF', header: '#68B99A', ring: '#2E7D60' },
+      light: {
+        bgPage: '#F4FBF8',
+        bgSurface: '#FFFFFF',
+        bgSurfaceContainer: '#E6F5EE',
+        bgSurfaceVariant: '#D8EFE5',
+        primary: '#2E7D60',
+        onPrimary: '#FFFFFF',
+        primaryContainer: '#C8F0DF',
+        onPrimaryContainer: '#093826',
+        secondaryContainer: '#E2F3EC',
+        onSecondaryContainer: '#163529'
+      },
+      dark: {
+        bgPage: '#000000',
+        bgSurface: '#0E1512',
+        bgSurfaceContainer: '#15201B',
+        bgSurfaceVariant: '#1E2C26',
+        primary: '#98E5C5',
+        onPrimary: '#083825',
+        primaryContainer: '#1B523C',
+        onPrimaryContainer: '#C8F0DF',
+        secondaryContainer: '#22362E',
+        onSecondaryContainer: '#D2EFE3'
+      }
+    },
+    {
+      id: 'pesca',
+      name: 'Pesca Tramonto',
+      subtitle: 'Agenda Expressive',
+      logo: { body: '#FFCCB6', header: '#E8997B', ring: '#A85438' },
+      light: {
+        bgPage: '#FFF8F5',
+        bgSurface: '#FFFFFF',
+        bgSurfaceContainer: '#FCECE5',
+        bgSurfaceVariant: '#F8DFD4',
+        primary: '#B55B3D',
+        onPrimary: '#FFFFFF',
+        primaryContainer: '#FFD8C9',
+        onPrimaryContainer: '#411506',
+        secondaryContainer: '#FDE8DF',
+        onSecondaryContainer: '#3D1E14'
+      },
+      dark: {
+        bgPage: '#000000',
+        bgSurface: '#16110F',
+        bgSurfaceContainer: '#221916',
+        bgSurfaceVariant: '#2E221E',
+        primary: '#FFB59B',
+        onPrimary: '#4B1807',
+        primaryContainer: '#6B2B16',
+        onPrimaryContainer: '#FFD8C9',
+        secondaryContainer: '#3B2620',
+        onSecondaryContainer: '#FBDCD1'
+      }
+    },
+    {
+      id: 'cielo',
+      name: 'Cielo Nordico',
+      subtitle: 'Agenda Expressive',
+      logo: { body: '#B5D8FF', header: '#76A9E2', ring: '#34659E' },
+      light: {
+        bgPage: '#F5F9FF',
+        bgSurface: '#FFFFFF',
+        bgSurfaceContainer: '#E8F1FC',
+        bgSurfaceVariant: '#DCE8F8',
+        primary: '#3B6EA8',
+        onPrimary: '#FFFFFF',
+        primaryContainer: '#D3E4FF',
+        onPrimaryContainer: '#092B52',
+        secondaryContainer: '#E4EEFA',
+        onSecondaryContainer: '#182D47'
+      },
+      dark: {
+        bgPage: '#000000',
+        bgSurface: '#0F1318',
+        bgSurfaceContainer: '#161D26',
+        bgSurfaceVariant: '#1F2834',
+        primary: '#A6CCFF',
+        onPrimary: '#08305E',
+        primaryContainer: '#1E487B',
+        onPrimaryContainer: '#D3E4FF',
+        secondaryContainer: '#222F40',
+        onSecondaryContainer: '#D5E5FA'
+      }
+    },
+    {
+      id: 'ciliegio',
+      name: 'Rosa Ciliegio',
+      subtitle: 'Agenda Expressive',
+      logo: { body: '#FFC4D6', header: '#E489A6', ring: '#A34364' },
+      light: {
+        bgPage: '#FFF6F9',
+        bgSurface: '#FFFFFF',
+        bgSurfaceContainer: '#FCE9F0',
+        bgSurfaceVariant: '#F8DCE6',
+        primary: '#AD496B',
+        onPrimary: '#FFFFFF',
+        primaryContainer: '#FFD9E4',
+        onPrimaryContainer: '#430D22',
+        secondaryContainer: '#FCE6EE',
+        onSecondaryContainer: '#3F1827'
+      },
+      dark: {
+        bgPage: '#000000',
+        bgSurface: '#171013',
+        bgSurfaceContainer: '#23171C',
+        bgSurfaceVariant: '#2F2026',
+        primary: '#FFB1C9',
+        onPrimary: '#4D1128',
+        primaryContainer: '#6D243F',
+        onPrimaryContainer: '#FFD9E4',
+        secondaryContainer: '#3C222C',
+        onSecondaryContainer: '#FAD9E4'
+      }
+    }
+  ];
+
   var state = {
     currentDate: new Date(),
     selectedDateStr: formatDateISO(new Date()),
     filterCategory: 'all',
+    multiSelectActive: false,
+    selectedDays: [],
+    pendingMultiDayDates: null,
+    pendingDeleteEvent: null,
     categories: DEFAULT_CATEGORIES.slice(),
     events: [],
     settings: {
       theme: 'auto',
+      skinId: 'lavanda',
+      customSkin: null,
       aiProvider: 'auto',
       geminiKey: '',
       groqKey: ''
@@ -29,12 +189,16 @@
 
   function boot() {
     loadState();
+    renderSkinSelectorUI();
     applyTheme(state.settings.theme);
     renderCategoriesUI();
     renderCalendar();
+    initMonthSwipe();
     initColorWheel();
     bindEvents();
     initSwipeToCloseModals();
+    syncNativeAlarms();
+    startWebFallbackReminderLoop();
   }
 
   if (document.readyState === 'loading') {
@@ -56,6 +220,8 @@
       var savedSettings = JSON.parse(localStorage.getItem(STORAGE_KEYS.SETTINGS));
       if (savedSettings && typeof savedSettings === 'object') {
         state.settings.theme = savedSettings.theme || 'auto';
+        state.settings.skinId = savedSettings.skinId || 'lavanda';
+        state.settings.customSkin = savedSettings.customSkin || null;
         state.settings.aiProvider = savedSettings.aiProvider || 'auto';
         state.settings.geminiKey = savedSettings.geminiKey || '';
         state.settings.groqKey = savedSettings.groqKey || '';
@@ -75,14 +241,509 @@
 
   function saveCategories() {
     try { localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(state.categories)); } catch (e) {}
+    syncNativeAlarms();
   }
 
   function saveEvents() {
     try { localStorage.setItem(STORAGE_KEYS.EVENTS, JSON.stringify(state.events)); } catch (e) {}
+    syncNativeAlarms();
   }
 
   function saveSettings() {
     try { localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(state.settings)); } catch (e) {}
+  }
+
+  /* ========================================================================
+     SELETTORE SKIN & IMPORT / EXPORT TEMA JSON
+  ======================================================================== */
+  function getActiveSkinObject() {
+    if (state.settings.skinId === 'custom' && state.settings.customSkin) {
+      return state.settings.customSkin;
+    }
+    for (var i = 0; i < BUILTIN_SKINS.length; i++) {
+      if (BUILTIN_SKINS[i].id === state.settings.skinId) {
+        return BUILTIN_SKINS[i];
+      }
+    }
+    return BUILTIN_SKINS[0];
+  }
+
+  function applySkinTokens(effectiveMode) {
+    var skin = getActiveSkinObject();
+    var palette = (effectiveMode === 'dark' ? skin.dark : skin.light) || skin.light;
+    var rootStyle = document.documentElement.style;
+
+    document.documentElement.setAttribute('data-skin', skin.id || 'custom');
+
+    if (palette.bgPage) rootStyle.setProperty('--bg-page', palette.bgPage);
+    if (palette.bgSurface) rootStyle.setProperty('--bg-surface', palette.bgSurface);
+    if (palette.bgSurfaceContainer) rootStyle.setProperty('--bg-surface-container', palette.bgSurfaceContainer);
+    if (palette.bgSurfaceVariant) rootStyle.setProperty('--bg-surface-variant', palette.bgSurfaceVariant);
+    if (palette.primary) rootStyle.setProperty('--primary', palette.primary);
+    if (palette.onPrimary) rootStyle.setProperty('--on-primary', palette.onPrimary);
+    if (palette.primaryContainer) rootStyle.setProperty('--primary-container', palette.primaryContainer);
+    if (palette.onPrimaryContainer) rootStyle.setProperty('--on-primary-container', palette.onPrimaryContainer);
+    if (palette.secondaryContainer) rootStyle.setProperty('--secondary-container', palette.secondaryContainer);
+    if (palette.onSecondaryContainer) rootStyle.setProperty('--on-secondary-container', palette.onSecondaryContainer);
+
+    if (skin.wallpaper) {
+      rootStyle.setProperty('--theme-wallpaper', 'url("' + skin.wallpaper + '")');
+      rootStyle.setProperty('--theme-wallpaper-size', skin.wallpaperSize || '200px 200px');
+    } else {
+      rootStyle.removeProperty('--theme-wallpaper');
+      rootStyle.removeProperty('--theme-wallpaper-size');
+    }
+
+    if (skin.badge) {
+      rootStyle.setProperty('--theme-badge', 'url("' + skin.badge + '")');
+    } else {
+      rootStyle.removeProperty('--theme-badge');
+    }
+
+    var logoSvgSlot = document.getElementById('logoSvgContainer');
+    var defaultLogoSvg = document.getElementById('defaultKawaiiLogoSvg');
+    if (logoSvgSlot) {
+      if (skin.logoSvg && typeof skin.logoSvg === 'string') {
+        if (defaultLogoSvg) defaultLogoSvg.style.display = 'none';
+        logoSvgSlot.innerHTML = skin.logoSvg;
+        logoSvgSlot.classList.remove('hidden');
+      } else {
+        logoSvgSlot.innerHTML = '';
+        logoSvgSlot.classList.add('hidden');
+        if (defaultLogoSvg) defaultLogoSvg.style.display = '';
+      }
+    }
+
+    var subEl = document.getElementById('appSubtitle');
+    if (subEl) {
+      subEl.textContent = skin.subtitle || 'Agenda Expressive';
+    }
+
+    var logo = skin.logo || { body: palette.primaryContainer || '#D0BCFF', header: palette.primary || '#9A82DB', ring: '#6750A4' };
+    var logoBody = document.getElementById('logoBody');
+    var logoHeader = document.getElementById('logoHeader');
+    var logoRingL = document.getElementById('logoRingL');
+    var logoRingR = document.getElementById('logoRingR');
+    if (logoBody) logoBody.setAttribute('fill', logo.body);
+    if (logoHeader) logoHeader.setAttribute('fill', logo.header);
+    if (logoRingL) logoRingL.setAttribute('fill', logo.ring);
+    if (logoRingR) logoRingR.setAttribute('fill', logo.ring);
+
+    var metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', effectiveMode === 'dark' ? '#000000' : (palette.primaryContainer || '#EADDFF'));
+    }
+
+    if (window.AndroidNotifications && typeof window.AndroidNotifications.setLightStatusBar === 'function') {
+      try {
+        window.AndroidNotifications.setLightStatusBar(effectiveMode !== 'dark');
+      } catch (e) {}
+    }
+  }
+
+  function renderSkinSelectorUI() {
+    var container = document.getElementById('skinSelectorGrid');
+    if (!container) return;
+    container.innerHTML = '';
+
+    var list = BUILTIN_SKINS.slice();
+    if (state.settings.customSkin) {
+      list.push(state.settings.customSkin);
+    }
+
+    for (var i = 0; i < list.length; i++) {
+      (function (skin) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'skin-chip' + (state.settings.skinId === skin.id ? ' active' : '');
+        var c1 = (skin.light && skin.light.primary) || '#7B5EA7';
+        var c2 = (skin.light && skin.light.primaryContainer) || '#EADDFF';
+        btn.innerHTML =
+          '<span class="skin-swatch-pair">' +
+            '<span class="skin-swatch-dot" style="background:' + escapeHtml(c1) + '"></span>' +
+            '<span class="skin-swatch-dot" style="background:' + escapeHtml(c2) + '"></span>' +
+          '</span>' +
+          '<span>' + escapeHtml(skin.name) + '</span>';
+
+        btn.addEventListener('click', function () {
+          state.settings.skinId = skin.id;
+          saveSettings();
+          renderSkinSelectorUI();
+          applyTheme(state.settings.theme);
+          showToast('Skin "' + skin.name + '" attivata');
+        });
+        container.appendChild(btn);
+      })(list[i]);
+    }
+  }
+
+  function exportCurrentSkinJson() {
+    var skin = getActiveSkinObject();
+    var exportObj = {
+      id: skin.id || 'custom',
+      name: skin.name,
+      subtitle: skin.subtitle || 'Agenda Expressive',
+      wallpaperSize: skin.wallpaperSize || undefined,
+      wallpaper: skin.wallpaper || undefined,
+      badge: skin.badge || undefined,
+      logoSvg: skin.logoSvg || undefined,
+      logo: skin.logo,
+      light: skin.light,
+      dark: skin.dark
+    };
+    var jsonStr = JSON.stringify(exportObj, null, 2);
+
+    var ta = document.getElementById('themeJsonTextarea');
+    var panel = document.getElementById('jsonImportPanel');
+    if (panel) panel.classList.remove('hidden');
+    if (ta) ta.value = jsonStr;
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(jsonStr).then(function () {
+        showToast('Tema JSON copiato negli appunti!');
+      }).catch(function () {
+        showToast('Tema JSON pronto nel riquadro qui sotto');
+      });
+    } else {
+      showToast('Tema JSON pronto nel riquadro qui sotto');
+    }
+  }
+
+  function applyImportedThemeJson(rawText) {
+    try {
+      var parsed = JSON.parse(rawText);
+      if (!parsed || typeof parsed !== 'object' || !parsed.light) {
+        showToast('JSON non valido: manca la sezione "light"');
+        return;
+      }
+      var base = BUILTIN_SKINS[0];
+      var customSkin = {
+        id: parsed.id === 'natale_kawaii' ? 'natale_kawaii' : 'custom',
+        name: String(parsed.name || 'Tema JSON').slice(0, 28),
+        subtitle: parsed.subtitle ? String(parsed.subtitle).slice(0, 36) : 'Tema Personalizzato',
+        logo: parsed.logo || base.logo,
+        wallpaper: parsed.wallpaper || null,
+        wallpaperSize: parsed.wallpaperSize || null,
+        badge: parsed.badge || null,
+        logoSvg: parsed.logoSvg || null,
+        light: Object.assign({}, base.light, parsed.light),
+        dark: Object.assign({}, base.dark, parsed.dark || {})
+      };
+      state.settings.customSkin = customSkin;
+      state.settings.skinId = customSkin.id;
+      saveSettings();
+      renderSkinSelectorUI();
+      applyTheme(state.settings.theme);
+      showToast('Tema JSON applicato!');
+    } catch (e) {
+      showToast('Errore di sintassi nel JSON del tema');
+    }
+  }
+
+  /* ========================================================================
+     SELEZIONE MULTIPLA GIORNI & SWIPE MESI
+  ======================================================================== */
+  function setMultiSelectMode(enabled, initialDateStr) {
+    state.multiSelectActive = !!enabled;
+    if (!state.multiSelectActive) {
+      state.selectedDays = [];
+    } else if (initialDateStr && state.selectedDays.indexOf(initialDateStr) === -1) {
+      state.selectedDays.push(initialDateStr);
+    }
+    updateMultiSelectUI();
+    renderCalendar();
+  }
+
+  function toggleDayInMultiSelect(dateStr) {
+    var idx = state.selectedDays.indexOf(dateStr);
+    if (idx === -1) {
+      state.selectedDays.push(dateStr);
+      state.selectedDays.sort();
+    } else {
+      state.selectedDays.splice(idx, 1);
+    }
+    if (state.multiSelectActive && state.selectedDays.length === 0) {
+      // Mantiene attiva la modalità o aggiorna contatore a 0
+    }
+    updateMultiSelectUI();
+    renderCalendar();
+  }
+
+  function updateMultiSelectUI() {
+    var btn = document.getElementById('btnMultiSelectToggle');
+    var bar = document.getElementById('multiSelectBar');
+    var countEl = document.getElementById('multiSelectCountText');
+    var fab = document.getElementById('fabAdd');
+
+    if (btn) {
+      btn.classList.toggle('active', state.multiSelectActive);
+      btn.setAttribute('aria-pressed', state.multiSelectActive ? 'true' : 'false');
+    }
+
+    if (bar) {
+      var showBar = state.multiSelectActive && state.selectedDays.length > 0;
+      bar.classList.toggle('hidden', !showBar);
+      if (fab) {
+        fab.classList.toggle('hidden', showBar);
+      }
+    }
+
+    if (countEl) {
+      var n = state.selectedDays.length;
+      countEl.textContent = n === 1 ? '1 giorno selezionato' : (n + ' giorni selezionati');
+    }
+  }
+
+  function initMonthSwipe() {
+    var card = document.getElementById('calendarCard');
+    if (!card) return;
+
+    var startX = 0;
+    var startY = 0;
+    var tracking = false;
+
+    card.addEventListener('touchstart', function (e) {
+      if (!e.touches || e.touches.length !== 1) return;
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      tracking = true;
+    }, { passive: true });
+
+    card.addEventListener('touchend', function (e) {
+      if (!tracking || !e.changedTouches || e.changedTouches.length !== 1) return;
+      tracking = false;
+      var endX = e.changedTouches[0].clientX;
+      var endY = e.changedTouches[0].clientY;
+      var dx = endX - startX;
+      var dy = endY - startY;
+
+      if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+        if (dx < 0) {
+          state.currentDate.setMonth(state.currentDate.getMonth() + 1);
+          renderCalendar();
+          showToast('Mese successivo');
+        } else {
+          state.currentDate.setMonth(state.currentDate.getMonth() - 1);
+          renderCalendar();
+          showToast('Mese precedente');
+        }
+      }
+    }, { passive: true });
+  }
+
+  /* ========================================================================
+     RIPETIZIONE & OCCORRENZE MULTI-GIORNO
+  ======================================================================== */
+  function generateOccurrenceDates(startDateStr, repeatType) {
+    var parts = startDateStr.split('-');
+    var base = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    var dates = [startDateStr];
+    var seen = {};
+    seen[startDateStr] = true;
+
+    if (!repeatType || repeatType === 'none') {
+      return dates;
+    }
+
+    if (repeatType === 'daily') {
+      for (var d = 1; d <= 365; d++) {
+        var nextD = new Date(base.getFullYear(), base.getMonth(), base.getDate() + d);
+        var isoD = formatDateISO(nextD);
+        if (!seen[isoD]) { seen[isoD] = true; dates.push(isoD); }
+      }
+    } else if (repeatType === 'monthly') {
+      var targetDay = base.getDate();
+      for (var m = 1; m <= 24; m++) {
+        var yearM = base.getFullYear();
+        var monthM = base.getMonth() + m;
+        var lastDayM = new Date(yearM, monthM + 1, 0).getDate();
+        var clampedDay = Math.min(targetDay, lastDayM);
+        var nextM = new Date(yearM, monthM, clampedDay);
+        var isoM = formatDateISO(nextM);
+        if (!seen[isoM]) { seen[isoM] = true; dates.push(isoM); }
+      }
+    } else if (repeatType === 'yearly') {
+      var targetMonth = base.getMonth();
+      var targetDayY = base.getDate();
+      for (var y = 1; y <= 5; y++) {
+        var yearY = base.getFullYear() + y;
+        var lastDayY = new Date(yearY, targetMonth + 1, 0).getDate();
+        var clampedDayY = Math.min(targetDayY, lastDayY);
+        var nextY = new Date(yearY, targetMonth, clampedDayY);
+        var isoY = formatDateISO(nextY);
+        if (!seen[isoY]) { seen[isoY] = true; dates.push(isoY); }
+      }
+    }
+
+    return dates;
+  }
+
+  /* ========================================================================
+     PONTE NOTIFICHE NATIVE ANDROID STUDIO + FALLBACK WEB
+  ======================================================================== */
+  function buildAlarmPayloadList() {
+    var alarms = [];
+    var now = Date.now();
+
+    for (var i = 0; i < state.events.length; i++) {
+      var ev = state.events[i];
+      if (!ev.date || !ev.startTime) continue;
+
+      var reminders = Array.isArray(ev.reminders) && ev.reminders.length > 0 ? ev.reminders : [60];
+      var partsDate = ev.date.split('-');
+      var partsTime = ev.startTime.split(':');
+      var eventMs = new Date(
+        Number(partsDate[0]),
+        Number(partsDate[1]) - 1,
+        Number(partsDate[2]),
+        Number(partsTime[0] || 9),
+        Number(partsTime[1] || 0),
+        0,
+        0
+      ).getTime();
+
+      if (isNaN(eventMs)) continue;
+      var cat = findCategory(ev.categoryId) || { name: 'Appuntamento', color: '#D0BCFF' };
+
+      for (var r = 0; r < reminders.length; r++) {
+        var minsBefore = Number(reminders[r]);
+        var triggerAtMs = eventMs - (minsBefore * 60 * 1000);
+        if (triggerAtMs <= now - 30000) continue;
+
+        alarms.push({
+          alarmId: hashCode(ev.id + '_' + minsBefore),
+          eventId: ev.id,
+          title: ev.title || 'Appuntamento',
+          categoryName: cat.name,
+          categoryColor: cat.color,
+          date: ev.date,
+          startTime: ev.startTime,
+          location: ev.location || '',
+          minutesBefore: minsBefore,
+          labelBefore: formatMinutesBeforeLabel(minsBefore),
+          triggerAtMs: triggerAtMs
+        });
+      }
+    }
+    return alarms;
+  }
+
+  function syncNativeAlarms() {
+    var alarms = buildAlarmPayloadList();
+    if (window.AndroidNotifications && typeof window.AndroidNotifications.syncAlarms === 'function') {
+      try {
+        window.AndroidNotifications.syncAlarms(JSON.stringify(alarms));
+      } catch (e) {}
+    }
+  }
+
+  function triggerTestNotification() {
+    if (window.AndroidNotifications && typeof window.AndroidNotifications.sendTestNotification === 'function') {
+      window.AndroidNotifications.sendTestNotification(
+        'KawaiiCal — Prova Notifica',
+        'Suono e vibrazione nativi attivi!'
+      );
+      showToast('Notifica nativa inviata!');
+      return;
+    }
+
+    playGentleChime();
+    if (navigator.vibrate) {
+      navigator.vibrate([250, 120, 250, 120, 400]);
+    }
+    if ('Notification' in window) {
+      if (Notification.permission === 'granted') {
+        new Notification('KawaiiCal — Prova Notifica', {
+          body: 'Notifica, suono e vibrazione attivi!'
+        });
+        showToast('Notifica web inviata!');
+      } else if (Notification.permission !== 'denied') {
+        Notification.requestPermission().then(function (perm) {
+          if (perm === 'granted') {
+            new Notification('KawaiiCal — Prova Notifica', {
+              body: 'Notifica, suono e vibrazione attivi!'
+            });
+          }
+        });
+      } else {
+        showToast('Suono e vibrazione eseguiti');
+      }
+    } else {
+      showToast('Suono e vibrazione di prova eseguiti!');
+    }
+  }
+
+  function startWebFallbackReminderLoop() {
+    setInterval(function () {
+      if (window.AndroidNotifications) return;
+      var alarms = buildAlarmPayloadList();
+      var now = Date.now();
+      var fired = {};
+      try {
+        fired = JSON.parse(localStorage.getItem(STORAGE_KEYS.FIRED_REMINDERS) || '{}');
+      } catch (e) {}
+
+      var changed = false;
+      for (var i = 0; i < alarms.length; i++) {
+        var a = alarms[i];
+        var key = a.eventId + '_' + a.minutesBefore;
+        if (!fired[key] && now >= a.triggerAtMs && now - a.triggerAtMs < 120000) {
+          fired[key] = true;
+          changed = true;
+          playGentleChime();
+          if (navigator.vibrate) navigator.vibrate([300, 120, 300]);
+          var bodyText = a.labelBefore + ' (' + a.startTime + ')' + (a.location ? ' • ' + a.location : '');
+          if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification('⏰ ' + a.title, { body: bodyText });
+          } else {
+            showToast('⏰ ' + a.title + ' — ' + bodyText);
+          }
+        }
+      }
+      if (changed) {
+        try { localStorage.setItem(STORAGE_KEYS.FIRED_REMINDERS, JSON.stringify(fired)); } catch (e) {}
+      }
+    }, 20000);
+  }
+
+  function playGentleChime() {
+    try {
+      var AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      var ctx = new AudioCtx();
+      var notes = [587.33, 880.0];
+      notes.forEach(function (freq, idx) {
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.16);
+        gain.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + idx * 0.16 + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + idx * 0.16 + 0.45);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + idx * 0.16);
+        osc.stop(ctx.currentTime + idx * 0.16 + 0.48);
+      });
+    } catch (e) {}
+  }
+
+  function formatMinutesBeforeLabel(mins) {
+    if (mins === 0) return 'Inizia ora';
+    if (mins === 15) return 'Tra 15 minuti';
+    if (mins === 30) return 'Tra 30 minuti';
+    if (mins === 60) return 'Tra 1 ora';
+    if (mins === 1440) return 'Domani';
+    return 'Tra ' + mins + ' minuti';
+  }
+
+  function hashCode(str) {
+    var hash = 0;
+    for (var i = 0; i < str.length; i++) {
+      hash = ((hash << 5) - hash) + str.charCodeAt(i);
+      hash |= 0;
+    }
+    return Math.abs(hash) || 1;
   }
 
   function applyTheme(themePref) {
@@ -97,6 +758,8 @@
     }
 
     document.documentElement.setAttribute('data-theme', effective);
+    applySkinTokens(effective);
+
     var opts = document.querySelectorAll('.theme-option');
     for (var i = 0; i < opts.length; i++) {
       if (opts[i].getAttribute('data-theme-value') === state.settings.theme) {
@@ -176,6 +839,7 @@
     cell.className = 'day-cell';
     if (isOtherMonth) cell.className += ' other-month';
     if (dateStr === todayStr) cell.className += ' today';
+    if (state.selectedDays.indexOf(dateStr) !== -1) cell.className += ' multi-selected';
 
     var dayEvents = getEventsForDate(dateStr);
     if (dayEvents.length > 0) {
@@ -202,9 +866,39 @@
     }
 
     cell.appendChild(dotsWrap);
-    cell.addEventListener('click', function () {
-      openDayModal(dateStr);
+
+    var longPressTimer = null;
+    var longPressTriggered = false;
+
+    cell.addEventListener('pointerdown', function () {
+      longPressTriggered = false;
+      longPressTimer = setTimeout(function () {
+        longPressTriggered = true;
+        if (!state.multiSelectActive) {
+          setMultiSelectMode(true, dateStr);
+          showToast('Selezione multipla attivata');
+        } else {
+          toggleDayInMultiSelect(dateStr);
+        }
+      }, 480);
     });
+
+    cell.addEventListener('pointerup', function () { clearTimeout(longPressTimer); });
+    cell.addEventListener('pointerleave', function () { clearTimeout(longPressTimer); });
+    cell.addEventListener('pointercancel', function () { clearTimeout(longPressTimer); });
+
+    cell.addEventListener('click', function () {
+      if (longPressTriggered) {
+        longPressTriggered = false;
+        return;
+      }
+      if (state.multiSelectActive) {
+        toggleDayInMultiSelect(dateStr);
+      } else {
+        openDayModal(dateStr);
+      }
+    });
+
     return cell;
   }
 
@@ -252,17 +946,31 @@
           card.style.backgroundColor = hexToPastelRgba(cat.color, 0.22);
 
           var timeRange = ev.endTime ? (ev.startTime + ' – ' + ev.endTime) : ev.startTime;
+          var rems = Array.isArray(ev.reminders) && ev.reminders.length > 0 ? ev.reminders : [];
+          var remSummary = rems.map(function (m) {
+            if (m === 1440) return '1g prima';
+            if (m === 60) return '1h prima';
+            if (m === 0) return 'all\'orario';
+            return m + 'm prima';
+          }).join(', ');
+
+          var repeatBadge = '';
+          if (ev.repeat === 'daily') repeatBadge = ' • Ogni giorno';
+          else if (ev.repeat === 'monthly') repeatBadge = ' • Ogni mese';
+          else if (ev.repeat === 'yearly') repeatBadge = ' • Ogni anno';
+
           card.innerHTML =
             '<div class="event-card-top">' +
               '<span class="event-time-badge" style="background:' + cat.color + '">' +
                 '<span class="material-symbols-rounded" style="font-size:16px">schedule</span>' +
                 escapeHtml(timeRange) +
               '</span>' +
-              '<span class="event-cat-pill">' + escapeHtml(cat.name) + '</span>' +
+              '<span class="event-cat-pill">' + escapeHtml(cat.name + repeatBadge) + '</span>' +
             '</div>' +
             '<h4 class="event-full-title">' + escapeHtml(ev.title) + '</h4>' +
             (ev.location ? '<div class="event-location-line"><span class="material-symbols-rounded" style="font-size:17px">location_on</span>' + escapeHtml(ev.location) + '</div>' : '') +
-            (ev.notes ? '<p class="event-full-notes">' + escapeHtml(ev.notes) + '</p>' : '');
+            (ev.notes ? '<p class="event-full-notes">' + escapeHtml(ev.notes) + '</p>' : '') +
+            (remSummary ? '<div class="event-reminder-line"><span class="material-symbols-rounded" style="font-size:15px">notifications</span>Avviso: ' + escapeHtml(remSummary) + '</div>' : '');
 
           card.addEventListener('click', function () {
             closeModal('dayModalBackdrop');
@@ -275,34 +983,121 @@
     openModal('dayModalBackdrop');
   }
 
-  function openEventFormModal(existingEvent, prefillDate) {
+  function setReminderCheckboxes(values) {
+    var boxes = document.querySelectorAll('#reminderChipsGroup input[type="checkbox"]');
+    var list = Array.isArray(values) ? values.map(Number) : [60];
+    for (var i = 0; i < boxes.length; i++) {
+      boxes[i].checked = list.indexOf(Number(boxes[i].value)) !== -1;
+    }
+  }
+
+  function getSelectedReminders() {
+    var boxes = document.querySelectorAll('#reminderChipsGroup input[type="checkbox"]');
+    var selected = [];
+    for (var i = 0; i < boxes.length; i++) {
+      if (boxes[i].checked) selected.push(Number(boxes[i].value));
+    }
+    return selected;
+  }
+
+  function openEventFormModal(existingEvent, prefillDate, multiDatesList) {
     var form = document.getElementById('eventForm');
     if (form) form.reset();
     var statusBanner = document.getElementById('aiStatusBanner');
     if (statusBanner) statusBanner.classList.add('hidden');
     renderCategoriesUI();
 
+    var multiBanner = document.getElementById('multiDayTargetBanner');
+    state.pendingMultiDayDates = (Array.isArray(multiDatesList) && multiDatesList.length > 0)
+      ? multiDatesList.slice().sort()
+      : null;
+
+    if (multiBanner) {
+      if (state.pendingMultiDayDates) {
+        multiBanner.classList.remove('hidden');
+        multiBanner.textContent = '📅 Verrà creato su ' + state.pendingMultiDayDates.length + ' giornate selezionate (' +
+          state.pendingMultiDayDates[0] + (state.pendingMultiDayDates.length > 1 ? ' → ' + state.pendingMultiDayDates[state.pendingMultiDayDates.length - 1] : '') + ')';
+      } else {
+        multiBanner.classList.add('hidden');
+        multiBanner.textContent = '';
+      }
+    }
+
     var btnDelete = document.getElementById('btnDeleteEvent');
+    var repeatSelect = document.getElementById('eventRepeat');
+
     if (existingEvent) {
       document.getElementById('eventModalTitle').textContent = 'Modifica Appuntamento';
       document.getElementById('eventId').value = existingEvent.id;
+      document.getElementById('eventGroupId').value = existingEvent.groupId || '';
       document.getElementById('eventTitle').value = existingEvent.title || '';
       document.getElementById('eventDate').value = existingEvent.date || state.selectedDateStr;
       document.getElementById('eventStartTime').value = existingEvent.startTime || '09:00';
       document.getElementById('eventEndTime').value = existingEvent.endTime || '';
       document.getElementById('eventCategory').value = existingEvent.categoryId || state.categories[0].id;
+      if (repeatSelect) repeatSelect.value = existingEvent.repeat || 'none';
       document.getElementById('eventLocation').value = existingEvent.location || '';
       document.getElementById('eventNotes').value = existingEvent.notes || '';
+      setReminderCheckboxes(existingEvent.reminders || [60]);
       if (btnDelete) btnDelete.classList.remove('hidden');
     } else {
-      document.getElementById('eventModalTitle').textContent = 'Nuovo Appuntamento';
+      var firstMulti = state.pendingMultiDayDates ? state.pendingMultiDayDates[0] : null;
+      document.getElementById('eventModalTitle').textContent = state.pendingMultiDayDates
+        ? 'Nuovo Evento su Più Giorni'
+        : 'Nuovo Appuntamento';
       document.getElementById('eventId').value = '';
-      document.getElementById('eventDate').value = prefillDate || state.selectedDateStr || formatDateISO(new Date());
+      document.getElementById('eventGroupId').value = '';
+      document.getElementById('eventDate').value = firstMulti || prefillDate || state.selectedDateStr || formatDateISO(new Date());
       document.getElementById('eventStartTime').value = '09:00';
       document.getElementById('eventEndTime').value = '10:00';
+      if (repeatSelect) repeatSelect.value = 'none';
+      setReminderCheckboxes([60]);
       if (btnDelete) btnDelete.classList.add('hidden');
     }
     openModal('eventModalBackdrop');
+  }
+
+  function countEventsInGroup(ev) {
+    if (!ev || !ev.groupId) return 0;
+    var count = 0;
+    for (var i = 0; i < state.events.length; i++) {
+      if (state.events[i].groupId === ev.groupId) count++;
+    }
+    return count;
+  }
+
+  function openDeleteScopeModal(ev) {
+    state.pendingDeleteEvent = ev;
+    var totalInGroup = countEventsInGroup(ev);
+    var desc = document.getElementById('deleteScopeDescription');
+    var btnSeries = document.getElementById('btnDeleteEntireSeries');
+    if (desc) {
+      desc.textContent = 'Questo appuntamento fa parte di una serie o di più giornate (' + totalInGroup + ' eventi collegati). Vuoi eliminare solo questo evento o tutti gli eventi collegati?';
+    }
+    if (btnSeries) {
+      btnSeries.innerHTML = '<span class="material-symbols-rounded">delete_sweep</span>Elimina tutti gli eventi collegati (' + totalInGroup + ')';
+    }
+    openModal('deleteScopeModalBackdrop');
+  }
+
+  function deleteSingleEventById(eventId, fallbackDate) {
+    state.events = state.events.filter(function (item) { return item.id !== eventId; });
+    saveEvents();
+    renderCalendar();
+    closeModal('eventModalBackdrop');
+    closeModal('deleteScopeModalBackdrop');
+    openDayModal(fallbackDate);
+    showToast('Evento eliminato');
+  }
+
+  function deleteEntireGroupById(groupId, fallbackDate) {
+    state.events = state.events.filter(function (item) { return item.groupId !== groupId; });
+    saveEvents();
+    renderCalendar();
+    closeModal('eventModalBackdrop');
+    closeModal('deleteScopeModalBackdrop');
+    openDayModal(fallbackDate);
+    showToast('Tutti gli eventi collegati eliminati');
   }
 
   function initColorWheel() {
@@ -706,6 +1501,53 @@
     onClick('prevMonth', function () { state.currentDate.setMonth(state.currentDate.getMonth() - 1); renderCalendar(); });
     onClick('nextMonth', function () { state.currentDate.setMonth(state.currentDate.getMonth() + 1); renderCalendar(); });
     onClick('btnToday', function () { state.currentDate = new Date(); renderCalendar(); });
+    onClick('btnTestNotification', triggerTestNotification);
+    onClick('btnExportThemeJson', exportCurrentSkinJson);
+    onClick('btnToggleImportJson', function () {
+      var panel = document.getElementById('jsonImportPanel');
+      if (panel) panel.classList.toggle('hidden');
+    });
+    onClick('btnApplyThemeJson', function () {
+      var ta = document.getElementById('themeJsonTextarea');
+      if (ta && ta.value.trim()) {
+        applyImportedThemeJson(ta.value.trim());
+      } else {
+        showToast('Incolla un testo JSON o carica un file .json');
+      }
+    });
+
+    onClick('btnMultiSelectToggle', function () {
+      setMultiSelectMode(!state.multiSelectActive);
+      if (state.multiSelectActive) {
+        showToast('Tocca i giorni da evidenziare');
+      }
+    });
+
+    onClick('btnClearMultiSelect', function () {
+      setMultiSelectMode(false);
+    });
+
+    onClick('btnCreateMultiDayEvent', function () {
+      if (state.selectedDays.length === 0) return;
+      openEventFormModal(null, state.selectedDays[0], state.selectedDays.slice());
+    });
+
+    var jsonFileInput = document.getElementById('themeJsonFileInput');
+    if (jsonFileInput) {
+      jsonFileInput.addEventListener('change', function (e) {
+        var f = e.target.files && e.target.files[0];
+        if (!f) return;
+        var reader = new FileReader();
+        reader.onload = function (ev) {
+          var txt = ev.target && ev.target.result ? String(ev.target.result) : '';
+          var ta = document.getElementById('themeJsonTextarea');
+          if (ta) ta.value = txt;
+          applyImportedThemeJson(txt);
+        };
+        reader.readAsText(f);
+        e.target.value = '';
+      });
+    }
 
     var quickDate = document.getElementById('quickDateInput');
     if (quickDate) {
@@ -752,45 +1594,120 @@
     if (evForm) {
       evForm.addEventListener('submit', function (e) {
         e.preventDefault();
-        var id = document.getElementById('eventId').value;
-        var evObj = {
-          id: id || ('ev_' + Date.now()),
+        var existingId = document.getElementById('eventId').value;
+        var existingGroupId = document.getElementById('eventGroupId').value;
+        var repeatType = document.getElementById('eventRepeat') ? document.getElementById('eventRepeat').value : 'none';
+        var baseDate = document.getElementById('eventDate').value;
+
+        var baseFields = {
           title: document.getElementById('eventTitle').value.trim(),
-          date: document.getElementById('eventDate').value,
           startTime: document.getElementById('eventStartTime').value,
           endTime: document.getElementById('eventEndTime').value,
           categoryId: document.getElementById('eventCategory').value,
+          repeat: repeatType,
+          reminders: getSelectedReminders(),
           location: document.getElementById('eventLocation').value.trim(),
           notes: document.getElementById('eventNotes').value.trim()
         };
 
-        if (id) {
+        if (existingId && !state.pendingMultiDayDates) {
+          var updated = Object.assign({
+            id: existingId,
+            groupId: existingGroupId || null,
+            date: baseDate
+          }, baseFields);
+
           for (var i = 0; i < state.events.length; i++) {
-            if (state.events[i].id === id) { state.events[i] = evObj; break; }
+            if (state.events[i].id === existingId) {
+              state.events[i] = updated;
+              break;
+            }
+          }
+
+          if (repeatType !== 'none') {
+            var grp = updated.groupId || ('grp_' + Date.now());
+            updated.groupId = grp;
+            for (var u = 0; u < state.events.length; u++) {
+              if (state.events[u].id === existingId) state.events[u].groupId = grp;
+            }
+            var extraDates = generateOccurrenceDates(baseDate, repeatType).slice(1);
+            for (var r = 0; r < extraDates.length; r++) {
+              state.events.push(Object.assign({
+                id: 'ev_' + Date.now() + '_' + r + '_' + Math.floor(Math.random() * 1000),
+                groupId: grp,
+                date: extraDates[r]
+              }, baseFields));
+            }
           }
         } else {
-          state.events.push(evObj);
+          var targetDates = [];
+          var seenDates = {};
+          var seedDates = state.pendingMultiDayDates ? state.pendingMultiDayDates : [baseDate];
+          for (var s = 0; s < seedDates.length; s++) {
+            var occs = generateOccurrenceDates(seedDates[s], repeatType);
+            for (var o = 0; o < occs.length; o++) {
+              if (!seenDates[occs[o]]) {
+                seenDates[occs[o]] = true;
+                targetDates.push(occs[o]);
+              }
+            }
+          }
+
+          var groupId = targetDates.length > 1 ? ('grp_' + Date.now()) : null;
+          for (var t = 0; t < targetDates.length; t++) {
+            state.events.push(Object.assign({
+              id: 'ev_' + Date.now() + '_' + t + '_' + Math.floor(Math.random() * 1000),
+              groupId: groupId,
+              date: targetDates[t]
+            }, baseFields));
+          }
+
+          if (state.pendingMultiDayDates) {
+            state.pendingMultiDayDates = null;
+            setMultiSelectMode(false);
+          }
+        }
+
+        if (!window.AndroidNotifications && 'Notification' in window && Notification.permission === 'default') {
+          Notification.requestPermission();
         }
 
         saveEvents();
-        var p = evObj.date.split('-');
+        var p = baseDate.split('-');
         state.currentDate = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
         renderCalendar();
         closeModal('eventModalBackdrop');
-        openDayModal(evObj.date);
-        showToast('Appuntamento salvato');
+        openDayModal(baseDate);
+        showToast('Appuntamento salvato con promemoria');
       });
     }
 
     onClick('btnDeleteEvent', function () {
       var id = document.getElementById('eventId').value;
       var date = document.getElementById('eventDate').value;
-      state.events = state.events.filter(function (ev) { return ev.id !== id; });
-      saveEvents();
-      renderCalendar();
-      closeModal('eventModalBackdrop');
-      openDayModal(date);
-      showToast('Appuntamento eliminato');
+      var found = null;
+      for (var i = 0; i < state.events.length; i++) {
+        if (state.events[i].id === id) { found = state.events[i]; break; }
+      }
+      if (found && found.groupId && countEventsInGroup(found) > 1) {
+        openDeleteScopeModal(found);
+      } else {
+        deleteSingleEventById(id, date);
+      }
+    });
+
+    onClick('btnDeleteSingleOccurrence', function () {
+      var ev = state.pendingDeleteEvent;
+      if (!ev) return;
+      state.pendingDeleteEvent = null;
+      deleteSingleEventById(ev.id, ev.date);
+    });
+
+    onClick('btnDeleteEntireSeries', function () {
+      var ev = state.pendingDeleteEvent;
+      if (!ev || !ev.groupId) return;
+      state.pendingDeleteEvent = null;
+      deleteEntireGroupById(ev.groupId, ev.date);
     });
 
     onClick('btnSettings', function () { openModal('settingsModalBackdrop'); });
@@ -861,10 +1778,8 @@
     var g = (bigint >> 8) & 255;
     var b = bigint & 255;
     if (isDark) {
-      // Mantiene la tinta pastello ben visibile su fondo scuro OLED
       return 'rgba(' + r + ', ' + g + ', ' + b + ', 0.42)';
     }
-    // Miscela morbida col bianco (72% colore categoria + 28% bianco) per ottenere una tinta pastello piena e nitida
     var pr = Math.round(r * 0.72 + 255 * 0.28);
     var pg = Math.round(g * 0.72 + 255 * 0.28);
     var pb = Math.round(b * 0.72 + 255 * 0.28);
