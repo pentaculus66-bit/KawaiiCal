@@ -1497,7 +1497,7 @@
   }
 
   /* ========================================================================
-     MOTORE AI UNIFICATO (RAPIDO E PRECISO) + IMPORT MULTIPLO CON GRUPPI
+     MOTORE AI UNIFICATO (GEMINI-3.8-FLASH) + IMPORT MULTIPLO CON GRUPPI
   ======================================================================== */
   async function runAIExtraction(prompt, imageOpts) {
     var geminiKey = (state.settings.geminiKey || '').trim();
@@ -1539,7 +1539,6 @@
     }
 
     try {
-      // 1152px a qualità 0.78 bilancia velocità di upload e nitidezza di testi/orari
       var dataUrl = await resizeImageToBase64(file, 1152, 0.78);
       var base64Clean = dataUrl.split(',')[1];
       var catCatalog = buildCategoryCatalogForPrompt();
@@ -1621,7 +1620,6 @@
     }
 
     try {
-      // 1360px a qualità 0.8 mantiene i numeri e le scritte del calendario ben leggibili senza appesantire troppo
       var dataUrl = await resizeImageToBase64(file, 1360, 0.8);
       var base64Clean = dataUrl.split(',')[1];
       var prompt = buildBatchExtractionPrompt(null);
@@ -1761,7 +1759,6 @@
       return;
     }
 
-    // Raggruppa sequenze di giorni consecutivi con lo stesso titolo e orario in un unico groupId
     var sorted = selected.slice().sort(function (a, b) {
       return a.date.localeCompare(b.date) || a.title.localeCompare(b.title);
     });
@@ -1821,12 +1818,12 @@
 
   function getOrderedGeminiModels() {
     var baseModels = [
+      'gemini-3.8-flash',
       'gemini-2.5-flash',
-      'gemini-2.5-flash-lite',
-      'gemini-2.0-flash'
+      'gemini-2.5-flash-lite'
     ];
     if (Array.isArray(aiRuntimeCache.geminiModels) && aiRuntimeCache.geminiModels.length > 0) {
-      return aiRuntimeCache.geminiModels;
+      return aiRuntimeCache.geminiModels.filter(function (m) { return m !== 'gemini-2.0-flash'; });
     }
     return baseModels;
   }
@@ -1880,7 +1877,6 @@
           return parseCleanJSON((raw && raw[0] && raw[0].text) || '');
         } catch (e) {
           lastErr = e;
-          // Se la chiave non è valida o è esaurita la quota, non sprecare tempo su altri modelli
           if (e && (e.status === 400 || e.status === 401 || e.status === 403 || e.status === 429)) {
             throw e;
           }
@@ -1892,11 +1888,10 @@
 
   function getOrderedGroqModels() {
     var baseModels = [
-      'meta-llama/llama-4-scout-17b-16e-instruct',
-      'meta-llama/llama-4-maverick-17b-128e-instruct'
+      'meta-llama/llama-4-scout-17b-16e-instruct'
     ];
     if (Array.isArray(aiRuntimeCache.groqModels) && aiRuntimeCache.groqModels.length > 0) {
-      return aiRuntimeCache.groqModels;
+      return aiRuntimeCache.groqModels.filter(function (m) { return m.indexOf('maverick') === -1; });
     }
     return baseModels;
   }
