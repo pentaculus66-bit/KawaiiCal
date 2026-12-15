@@ -40,9 +40,15 @@
         </div>
       </div>
 
-      <button type="button" id="btnSettings" class="icon-btn tonal-btn" aria-label="Impostazioni" title="Impostazioni">
-        <span class="material-symbols-rounded">settings</span>
-      </button>
+      <div class="top-bar-actions">
+        <button type="button" id="btnOpenBatchAI" class="tonal-btn compact-top-btn" title="Importa calendario o lista festività con AI">
+          <span class="material-symbols-rounded">auto_awesome</span>
+          <span>Importa AI</span>
+        </button>
+        <button type="button" id="btnSettings" class="icon-btn tonal-btn" aria-label="Impostazioni" title="Impostazioni">
+          <span class="material-symbols-rounded">settings</span>
+        </button>
+      </div>
     </header>
 
     <!-- Barra Controlli Rapidi: Salto Data + Filtro Categoria + Selezione Multipla Giorni -->
@@ -165,15 +171,19 @@
             <span class="material-symbols-rounded ai-sparkle">auto_awesome</span>
             <div>
               <strong>Compila con Assistente AI</strong>
-              <p>Carica una foto di un biglietto o uno screenshot di una mail</p>
+              <p>Carica una foto di un biglietto o importa un intero calendario / lista</p>
             </div>
           </div>
-          <div class="ai-scanner-actions">
+          <div class="ai-scanner-actions two-cols">
             <label class="tonal-btn file-upload-btn">
               <span class="material-symbols-rounded">photo_camera</span>
-              <span>Foto / Immagine</span>
+              <span>Singolo evento</span>
               <input type="file" id="aiImageInput" accept="image/*" hidden />
             </label>
+            <button type="button" id="btnSwitchToBatchFromForm" class="tonal-btn file-upload-btn">
+              <span class="material-symbols-rounded">calendar_month</span>
+              <span>Calendario / Lista</span>
+            </button>
           </div>
           <div id="aiStatusBanner" class="ai-status hidden"></div>
         </div>
@@ -253,6 +263,96 @@
             </button>
           </div>
         </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       BOTTOM SHEET / MODALE: IMPORTATORE MULTIPLO AI (CALENDARIO / LISTA FESTIVITÀ)
+  ========================================================== -->
+  <div id="batchAiModalBackdrop" class="sheet-backdrop hidden" data-modal="batchAiModal">
+    <div id="batchAiModal" class="bottom-sheet" role="dialog" aria-modal="true">
+      <div class="sheet-handle-area" data-drag-handle>
+        <div class="sheet-handle"></div>
+      </div>
+      <div class="sheet-header">
+        <div>
+          <span class="eyebrow">Assistente AI Multi-Evento</span>
+          <h3>Importa Calendario o Lista</h3>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="batchAiModalBackdrop" aria-label="Chiudi">
+          <span class="material-symbols-rounded">close</span>
+        </button>
+      </div>
+
+      <div class="sheet-body">
+        <p class="settings-hint">
+          Carica la foto intera di un calendario (es. calendario scolastico, turni, chiusure) oppure incolla una lista di festività/eventi: l'AI riconosce tutte le date e le smista nei giorni corretti.
+        </p>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="batchRefYear">Anno / Mese di riferimento (opzionale)</label>
+            <input type="text" id="batchRefYear" placeholder="Es. Anno scolastico 2026/2027 o Dicembre 2026" />
+          </div>
+          <div class="form-group">
+            <label for="batchDefaultCategory">Categoria predefinita</label>
+            <select id="batchDefaultCategory"></select>
+          </div>
+        </div>
+
+        <!-- Opzione A: Foto intera calendario o locandina -->
+        <div class="batch-source-box">
+          <div class="batch-box-title">
+            <span class="material-symbols-rounded">photo_library</span>
+            <span>Da foto di calendario o documento</span>
+          </div>
+          <label class="tonal-btn full-width">
+            <span class="material-symbols-rounded">upload</span>
+            <span>Scegli foto calendario / screenshot</span>
+            <input type="file" id="batchAiImageInput" accept="image/*" hidden />
+          </label>
+        </div>
+
+        <!-- Opzione B: Lista testuale o file testo/CSV -->
+        <div class="batch-source-box">
+          <div class="batch-box-title">
+            <span class="material-symbols-rounded">format_list_bulleted</span>
+            <span>Da elenco festività o lista appuntamenti</span>
+          </div>
+          <label for="batchTextInput" class="sr-only">Incolla testo lista</label>
+          <textarea id="batchTextInput" rows="4" placeholder="Incolla qui l'elenco (es. 25 aprile Festa della Liberazione, 1 maggio Festa dei Lavoratori, 2 giugno Festa della Repubblica...)"></textarea>
+          <div class="batch-text-actions">
+            <label class="chip-btn file-json-label">
+              <span>Carica file .txt / .csv</span>
+              <input type="file" id="batchTextFileInput" accept=".txt,.csv,.md,text/plain" hidden />
+            </label>
+            <button type="button" id="btnAnalyzeBatchText" class="filled-btn">
+              <span class="material-symbols-rounded">auto_awesome</span>
+              Analizza Lista
+            </button>
+          </div>
+        </div>
+
+        <div id="batchAiStatusBanner" class="ai-status hidden"></div>
+
+        <!-- Anteprima eventi estratti prima di importare -->
+        <div id="batchPreviewSection" class="batch-preview-section hidden">
+          <div class="batch-preview-header">
+            <strong id="batchPreviewCount">0 eventi trovati</strong>
+            <div class="batch-select-toggles">
+              <button type="button" id="btnBatchSelectAll" class="chip-btn">Tutti</button>
+              <button type="button" id="btnBatchDeselectAll" class="chip-btn">Nessuno</button>
+            </div>
+          </div>
+
+          <div id="batchPreviewList" class="batch-preview-list"></div>
+
+          <button type="button" id="btnConfirmBatchImport" class="filled-btn full-width">
+            <span class="material-symbols-rounded">event_available</span>
+            Importa Selezionati nel Calendario
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -395,7 +495,7 @@
         <section class="settings-card">
           <h4><span class="material-symbols-rounded">smart_toy</span> Assistente AI (Foto & Screenshot)</h4>
           <p class="settings-hint">
-            Inserisci almeno una chiave API gratuita. L'app utilizza i modelli vision più recenti con fallback automatico per garantire la massima disponibilità.
+            Inserisci almeno una chiave API gratuita. L'app memorizza il modello rapido più recente per ridurre i tempi di risposta.
           </p>
 
           <div class="form-group">

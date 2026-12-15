@@ -167,6 +167,13 @@
     }
   ];
 
+  // Cache di sessione per evitare chiamate ripetute a /models e velocizzare l'AI
+  var aiRuntimeCache = {
+    geminiModels: null,
+    geminiPreferredVersion: 'v1beta',
+    groqModels: null
+  };
+
   var state = {
     currentDate: new Date(),
     selectedDateStr: formatDateISO(new Date()),
@@ -175,6 +182,7 @@
     selectedDays: [],
     pendingMultiDayDates: null,
     pendingDeleteEvent: null,
+    batchExtractedItems: [],
     categories: DEFAULT_CATEGORIES.slice(),
     events: [],
     settings: {
@@ -223,8 +231,8 @@
         state.settings.skinId = savedSettings.skinId || 'lavanda';
         state.settings.customSkin = savedSettings.customSkin || null;
         state.settings.aiProvider = savedSettings.aiProvider || 'auto';
-        state.settings.geminiKey = savedSettings.geminiKey || '';
-        state.settings.groqKey = savedSettings.groqKey || '';
+        state.settings.geminiKey = (savedSettings.geminiKey || '').trim();
+        state.settings.groqKey = (savedSettings.groqKey || '').trim();
       }
     } catch (e) {}
 
@@ -461,9 +469,6 @@
       state.selectedDays.sort();
     } else {
       state.selectedDays.splice(idx, 1);
-    }
-    if (state.multiSelectActive && state.selectedDays.length === 0) {
-      // Mantiene attiva la modalità o aggiorna contatore a 0
     }
     updateMultiSelectUI();
     renderCalendar();
@@ -1247,19 +1252,23 @@
     renderCustomFilterMenu();
 
     var eventCatSelect = document.getElementById('eventCategory');
+    var batchCatSelect = document.getElementById('batchDefaultCategory');
     var settingsList = document.getElementById('categoriesList');
 
-    if (eventCatSelect) {
-      var prevE = eventCatSelect.value;
-      eventCatSelect.innerHTML = '';
+    var selectsToFill = [eventCatSelect, batchCatSelect];
+    for (var s = 0; s < selectsToFill.length; s++) {
+      var sel = selectsToFill[s];
+      if (!sel) continue;
+      var prevVal = sel.value;
+      sel.innerHTML = '';
       for (var j = 0; j < state.categories.length; j++) {
         var cj = state.categories[j];
         var optE = document.createElement('option');
         optE.value = cj.id;
         optE.textContent = cj.name;
-        eventCatSelect.appendChild(optE);
+        sel.appendChild(optE);
       }
-      if (prevE) eventCatSelect.value = prevE;
+      if (prevVal && findCategory(prevVal)) sel.value = prevVal;
     }
 
     if (settingsList) {
@@ -1294,6 +1303,31 @@
     }
   }
 
+  /* ========================================================================
+     MOTORE AI UNIFICATO (VELOCE CON CACHE MODELLI) + IMPORT MULTIPLO
+  ======================================================================== */
+  async function runAIExtraction(prompt, imageOpts) {
+    var geminiKey = (state.settings.geminiKey || '').trim();
+    var groqKey = (state.settings.groqKey || '').trim();
+    var aiProvider = state.settings.aiProvider;
+
+    if (!geminiKey && !groqKey) {
+      throw new Error('Inserisci una chiave API Gemini o Groq nelle Impostazioni.');
+    }
+
+    if (aiProvider === 'gemini' || (aiProvider === 'auto' && geminiKey)) {
+      try {
+        return await callGeminiWithFallback(geminiKey, prompt, imageOpts);
+      } catch (err) {
+        if (aiProvider === 'auto' && groqKey) {
+          return await callGroqWithFallback(groqKey, prompt, imageOpts);
+        }
+        throw err;
+      }
+    }
+    return await callGroqWithFallback(groqKey, prompt, imageOpts);
+  }
+
   async function handleAIImageUpload(file) {
     if (!file) return;
     var statusEl = document.getElementById('aiStatusBanner');
@@ -1302,39 +1336,21 @@
       statusEl.textContent = '✨ Analisi immagine in corso...';
     }
 
-    var geminiKey = state.settings.geminiKey;
-    var groqKey = state.settings.groqKey;
-    var aiProvider = state.settings.aiProvider;
-
-    if (!geminiKey && !groqKey) {
-      if (statusEl) statusEl.textContent = '⚠️ Inserisci una chiave API Gemini o Groq nelle Impostazioni.';
-      return;
-    }
-
     try {
-      var dataUrl = await resizeImageToBase64(file, 1280);
+      var dataUrl = await resizeImageToBase64(file, 1024, 0.8);
       var base64Clean = dataUrl.split(',')[1];
       var catList = state.categories.map(function (c) { return c.id + ' (' + c.name + ')'; }).join(', ');
       var todayIso = formatDateISO(new Date());
 
       var prompt =
-        'Estrai i dati dell\'appuntamento dall\'immagine. Oggi è ' + todayIso + '. ' +
+        'Estrai i dati del singolo appuntamento dall\'immagine. Oggi è ' + todayIso + '. ' +
         'Rispondi SOLO con JSON valido: {"title":"","date":"YYYY-MM-DD","startTime":"HH:MM","endTime":"HH:MM","location":"","notes":"","categoryId":"scegli tra: ' + catList + '"}';
 
-      var extracted = null;
-      if (aiProvider === 'gemini' || (aiProvider === 'auto' && geminiKey)) {
-        try {
-          extracted = await callGeminiWithFallback(geminiKey, base64Clean, 'image/jpeg', prompt);
-        } catch (err) {
-          if (aiProvider === 'auto' && groqKey) {
-            extracted = await callGroqWithFallback(groqKey, dataUrl, prompt);
-          } else {
-            throw err;
-          }
-        }
-      } else if (groqKey) {
-        extracted = await callGroqWithFallback(groqKey, dataUrl, prompt);
-      }
+      var extracted = await runAIExtraction(prompt, {
+        base64: base64Clean,
+        dataUrl: dataUrl,
+        mimeType: 'image/jpeg'
+      });
 
       if (extracted) {
         if (extracted.title) document.getElementById('eventTitle').value = extracted.title;
@@ -1351,40 +1367,342 @@
     }
   }
 
-  async function callGeminiWithFallback(apiKey, base64Data, mimeType, prompt) {
-    var models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+  function openBatchAiModal() {
+    renderCategoriesUI();
+    var statusEl = document.getElementById('batchAiStatusBanner');
+    var previewSec = document.getElementById('batchPreviewSection');
+    if (statusEl) statusEl.classList.add('hidden');
+    if (previewSec) previewSec.classList.add('hidden');
+    state.batchExtractedItems = [];
+    openModal('batchAiModalBackdrop');
+  }
+
+  function buildBatchExtractionPrompt(extraSourceText) {
+    var catList = state.categories.map(function (c) { return c.id + ' (' + c.name + ')'; }).join(', ');
+    var todayIso = formatDateISO(new Date());
+    var refHintEl = document.getElementById('batchRefYear');
+    var refHint = refHintEl && refHintEl.value.trim() ? refHintEl.value.trim() : '';
+
+    var p =
+      'Analizza il contenuto (foto di un calendario mensile/scolastico/turni oppure elenco di festività/appuntamenti). ' +
+      'Data odierna di riferimento: ' + todayIso + '. ' +
+      (refHint ? ('Contesto anno/mese fornito dall\'utente: "' + refHint + '". ') : '') +
+      'Estrai TUTTI gli eventi, festività, chiusure o appuntamenti presenti, assegnando a ciascuno la data esatta YYYY-MM-DD (se un evento copre un intervallo di più giorni consecutivi, genera una voce per ogni singola data dell\'intervallo). ' +
+      'Se non è indicato un orario, usa "09:00" e "10:00". ' +
+      'Rispondi SOLO con JSON valido nel formato: {"events":[{"title":"","date":"YYYY-MM-DD","startTime":"HH:MM","endTime":"HH:MM","location":"","notes":"","categoryId":"scegli tra: ' + catList + '"}]}';
+
+    if (extraSourceText) {
+      p += '\n\nTESTO DA ANALIZZARE:\n' + extraSourceText;
+    }
+    return p;
+  }
+
+  async function handleBatchImageUpload(file) {
+    if (!file) return;
+    var statusEl = document.getElementById('batchAiStatusBanner');
+    var previewSec = document.getElementById('batchPreviewSection');
+    if (previewSec) previewSec.classList.add('hidden');
+    if (statusEl) {
+      statusEl.classList.remove('hidden');
+      statusEl.textContent = '✨ Lettura calendario e riconoscimento date in corso...';
+    }
+
+    try {
+      // Risoluzione 1536px per leggere bene anche griglie mensili fitte
+      var dataUrl = await resizeImageToBase64(file, 1536, 0.85);
+      var base64Clean = dataUrl.split(',')[1];
+      var prompt = buildBatchExtractionPrompt(null);
+
+      var result = await runAIExtraction(prompt, {
+        base64: base64Clean,
+        dataUrl: dataUrl,
+        mimeType: 'image/jpeg'
+      });
+
+      populateBatchPreviewFromResult(result);
+    } catch (e) {
+      if (statusEl) statusEl.textContent = '❌ Errore AI: ' + (e.message || 'Impossibile leggere il calendario.');
+    }
+  }
+
+  async function handleBatchTextAnalysis() {
+    var ta = document.getElementById('batchTextInput');
+    var rawText = ta ? ta.value.trim() : '';
+    if (!rawText) {
+      showToast('Incolla una lista o carica un file di testo');
+      return;
+    }
+
+    var statusEl = document.getElementById('batchAiStatusBanner');
+    var previewSec = document.getElementById('batchPreviewSection');
+    if (previewSec) previewSec.classList.add('hidden');
+    if (statusEl) {
+      statusEl.classList.remove('hidden');
+      statusEl.textContent = '✨ Estrazione date e festività dalla lista...';
+    }
+
+    try {
+      var prompt = buildBatchExtractionPrompt(rawText);
+      var result = await runAIExtraction(prompt, null);
+      populateBatchPreviewFromResult(result);
+    } catch (e) {
+      if (statusEl) statusEl.textContent = '❌ Errore AI: ' + (e.message || 'Impossibile analizzare la lista.');
+    }
+  }
+
+  function populateBatchPreviewFromResult(result) {
+    var statusEl = document.getElementById('batchAiStatusBanner');
+    var previewSec = document.getElementById('batchPreviewSection');
+    var listEl = document.getElementById('batchPreviewList');
+    var countEl = document.getElementById('batchPreviewCount');
+    var defaultCatEl = document.getElementById('batchDefaultCategory');
+    var fallbackCatId = (defaultCatEl && defaultCatEl.value) || state.categories[0].id;
+
+    var rawItems = Array.isArray(result) ? result : (result && Array.isArray(result.events) ? result.events : []);
+    var validItems = [];
+
+    for (var i = 0; i < rawItems.length; i++) {
+      var item = rawItems[i];
+      if (!item || !item.date || !/^\d{4}-\d{2}-\d{2}$/.test(String(item.date).trim())) continue;
+      var title = String(item.title || 'Evento').trim();
+      if (!title) continue;
+      var catId = (item.categoryId && findCategory(item.categoryId)) ? item.categoryId : fallbackCatId;
+
+      validItems.push({
+        checked: true,
+        title: title,
+        date: String(item.date).trim(),
+        startTime: (item.startTime && /^\d{2}:\d{2}$/.test(item.startTime)) ? item.startTime : '09:00',
+        endTime: (item.endTime && /^\d{2}:\d{2}$/.test(item.endTime)) ? item.endTime : '10:00',
+        categoryId: catId,
+        location: String(item.location || '').trim(),
+        notes: String(item.notes || '').trim()
+      });
+    }
+
+    validItems.sort(function (a, b) { return a.date.localeCompare(b.date); });
+    state.batchExtractedItems = validItems;
+
+    if (validItems.length === 0) {
+      if (statusEl) statusEl.textContent = '⚠️ Nessuna data valida riconosciuta. Prova a specificare l\'anno di riferimento o usa un\'immagine più nitida.';
+      if (previewSec) previewSec.classList.add('hidden');
+      return;
+    }
+
+    if (statusEl) statusEl.textContent = '✅ Riconosciuti ' + validItems.length + ' appuntamenti! Controlla e conferma.';
+    if (countEl) countEl.textContent = validItems.length + ' eventi pronti per l\'importazione';
+
+    if (listEl) {
+      listEl.innerHTML = '';
+      for (var k = 0; k < validItems.length; k++) {
+        (function (idx, ev) {
+          var cat = findCategory(ev.categoryId) || state.categories[0];
+          var row = document.createElement('label');
+          row.className = 'batch-item-row';
+          row.innerHTML =
+            '<input type="checkbox" checked data-batch-idx="' + idx + '" />' +
+            '<div class="batch-item-body">' +
+              '<div class="batch-item-top">' +
+                '<span class="batch-item-date">' + escapeHtml(ev.date) + '</span>' +
+                '<span class="event-cat-pill" style="border-left:4px solid ' + cat.color + '">' + escapeHtml(cat.name) + '</span>' +
+              '</div>' +
+              '<div class="batch-item-title">' + escapeHtml(ev.title) + '</div>' +
+              '<div class="batch-item-meta">' + escapeHtml(ev.startTime + ' – ' + ev.endTime + (ev.notes ? ' • ' + ev.notes : '')) + '</div>' +
+            '</div>';
+
+          var cb = row.querySelector('input[type="checkbox"]');
+          if (cb) {
+            cb.addEventListener('change', function () {
+              state.batchExtractedItems[idx].checked = cb.checked;
+            });
+          }
+          listEl.appendChild(row);
+        })(k, validItems[k]);
+      }
+    }
+
+    if (previewSec) previewSec.classList.remove('hidden');
+  }
+
+  function confirmBatchImport() {
+    var selected = state.batchExtractedItems.filter(function (x) { return x.checked; });
+    if (selected.length === 0) {
+      showToast('Seleziona almeno un evento da importare');
+      return;
+    }
+
+    for (var i = 0; i < selected.length; i++) {
+      var item = selected[i];
+      state.events.push({
+        id: 'ev_' + Date.now() + '_' + i + '_' + Math.floor(Math.random() * 10000),
+        groupId: null,
+        title: item.title,
+        date: item.date,
+        startTime: item.startTime,
+        endTime: item.endTime,
+        categoryId: item.categoryId,
+        repeat: 'none',
+        reminders: [60],
+        location: item.location,
+        notes: item.notes
+      });
+    }
+
+    saveEvents();
+    var firstParts = selected[0].date.split('-');
+    state.currentDate = new Date(Number(firstParts[0]), Number(firstParts[1]) - 1, Number(firstParts[2]));
+    renderCalendar();
+    closeModal('batchAiModalBackdrop');
+    showToast('Importati ' + selected.length + ' eventi nel calendario!');
+  }
+
+  async function discoverGeminiFlashModels(apiKey) {
+    if (Array.isArray(aiRuntimeCache.geminiModels) && aiRuntimeCache.geminiModels.length > 0) {
+      return aiRuntimeCache.geminiModels;
+    }
+    var preferred = [
+      'gemini-2.5-flash',
+      'gemini-2.5-flash-lite',
+      'gemini-2.0-flash',
+      'gemini-2.0-flash-001',
+      'gemini-flash-latest'
+    ];
+    try {
+      var listUrl = 'https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(apiKey);
+      var res = await fetch(listUrl);
+      if (!res.ok) return preferred;
+      var payload = await res.json();
+      var available = [];
+      var modelsArr = Array.isArray(payload.models) ? payload.models : [];
+      for (var i = 0; i < modelsArr.length; i++) {
+        var m = modelsArr[i];
+        var methods = Array.isArray(m.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
+        if (methods.indexOf('generateContent') === -1) continue;
+        var cleanName = String(m.name || '').replace(/^models\//, '');
+        if (/gemini.*flash/i.test(cleanName) && !/embedding|tts|image-generation|live|audio/i.test(cleanName)) {
+          available.push(cleanName);
+        }
+      }
+      if (available.length === 0) return preferred;
+      available.sort(function (a, b) {
+        var ia = preferred.indexOf(a);
+        var ib = preferred.indexOf(b);
+        if (ia !== -1 && ib !== -1) return ia - ib;
+        if (ia !== -1) return -1;
+        if (ib !== -1) return 1;
+        return b.localeCompare(a);
+      });
+      aiRuntimeCache.geminiModels = available;
+      return available;
+    } catch (e) {
+      return preferred;
+    }
+  }
+
+  async function callGeminiWithFallback(apiKey, prompt, imageOpts) {
+    var models = await discoverGeminiFlashModels(apiKey);
+    var versions = aiRuntimeCache.geminiPreferredVersion === 'v1' ? ['v1', 'v1beta'] : ['v1beta', 'v1'];
     var lastErr = null;
-    for (var i = 0; i < models.length; i++) {
-      try {
-        var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + models[i] + ':generateContent?key=' + encodeURIComponent(apiKey);
-        var res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: base64Data } }] }],
-            generationConfig: { temperature: 0.1, responseMimeType: 'application/json' }
-          })
-        });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        var data = await res.json();
-        var raw = (((data.candidates || [])[0] || {}).content || {}).parts;
-        return parseCleanJSON((raw && raw[0] && raw[0].text) || '');
-      } catch (e) {
-        lastErr = e;
+
+    for (var v = 0; v < versions.length; v++) {
+      for (var i = 0; i < models.length; i++) {
+        try {
+          var url = 'https://generativelanguage.googleapis.com/' + versions[v] + '/models/' + models[i] + ':generateContent?key=' + encodeURIComponent(apiKey);
+          var parts = [{ text: prompt }];
+          if (imageOpts && imageOpts.base64) {
+            parts.push({ inline_data: { mime_type: imageOpts.mimeType || 'image/jpeg', data: imageOpts.base64 } });
+          }
+
+          var bodyObj = {
+            contents: [{ parts: parts }],
+            generationConfig: versions[v] === 'v1beta'
+              ? { temperature: 0.1, responseMimeType: 'application/json' }
+              : { temperature: 0.1 }
+          };
+
+          var res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(bodyObj)
+          });
+
+          if (!res.ok) {
+            var errDetail = '';
+            try {
+              var errJson = await res.json();
+              if (errJson && errJson.error && errJson.error.message) {
+                errDetail = ' (' + errJson.error.message + ')';
+              }
+            } catch (_e) {}
+            throw new Error('HTTP ' + res.status + errDetail);
+          }
+
+          // Promuove in testa alla cache il modello/versione funzionante per le chiamate successive
+          aiRuntimeCache.geminiPreferredVersion = versions[v];
+          var workingModel = models[i];
+          aiRuntimeCache.geminiModels = [workingModel].concat(models.filter(function (m) { return m !== workingModel; }));
+
+          var data = await res.json();
+          var raw = (((data.candidates || [])[0] || {}).content || {}).parts;
+          return parseCleanJSON((raw && raw[0] && raw[0].text) || '');
+        } catch (e) {
+          lastErr = e;
+        }
       }
     }
     throw lastErr || new Error('Gemini non disponibile');
   }
 
-  async function callGroqWithFallback(apiKey, dataUrl, prompt) {
-    var models = [
+  async function discoverGroqVisionModels(apiKey) {
+    if (Array.isArray(aiRuntimeCache.groqModels) && aiRuntimeCache.groqModels.length > 0) {
+      return aiRuntimeCache.groqModels;
+    }
+    var preferred = [
       'meta-llama/llama-4-scout-17b-16e-instruct',
       'meta-llama/llama-4-maverick-17b-128e-instruct',
-      'llama-3.2-90b-vision-preview'
+      'llama-3.2-90b-vision-preview',
+      'llama-3.2-11b-vision-preview'
     ];
+    try {
+      var res = await fetch('https://api.groq.com/openai/v1/models', {
+        headers: { 'Authorization': 'Bearer ' + apiKey }
+      });
+      if (!res.ok) return preferred;
+      var payload = await res.json();
+      var list = Array.isArray(payload.data) ? payload.data : [];
+      var found = [];
+      for (var i = 0; i < list.length; i++) {
+        var id = String(list[i].id || '');
+        if (/llama-4|vision/i.test(id)) {
+          found.push(id);
+        }
+      }
+      if (found.length === 0) return preferred;
+      found.sort(function (a, b) {
+        var ia = preferred.indexOf(a);
+        var ib = preferred.indexOf(b);
+        if (ia !== -1 && ib !== -1) return ia - ib;
+        if (ia !== -1) return -1;
+        if (ib !== -1) return 1;
+        return a.localeCompare(b);
+      });
+      aiRuntimeCache.groqModels = found;
+      return found;
+    } catch (e) {
+      return preferred;
+    }
+  }
+
+  async function callGroqWithFallback(apiKey, prompt, imageOpts) {
+    var models = await discoverGroqVisionModels(apiKey);
     var lastErr = null;
     for (var i = 0; i < models.length; i++) {
       try {
+        var contentArr = [{ type: 'text', text: prompt }];
+        if (imageOpts && imageOpts.dataUrl) {
+          contentArr.push({ type: 'image_url', image_url: { url: imageOpts.dataUrl } });
+        }
+
         var res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
@@ -1392,10 +1710,23 @@
             model: models[i],
             temperature: 0.1,
             response_format: { type: 'json_object' },
-            messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: dataUrl } }] }]
+            messages: [{ role: 'user', content: contentArr }]
           })
         });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
+        if (!res.ok) {
+          var errDetail = '';
+          try {
+            var errJson = await res.json();
+            if (errJson && errJson.error && errJson.error.message) {
+              errDetail = ' (' + errJson.error.message + ')';
+            }
+          } catch (_e) {}
+          throw new Error('HTTP ' + res.status + errDetail);
+        }
+
+        var workingModel = models[i];
+        aiRuntimeCache.groqModels = [workingModel].concat(models.filter(function (m) { return m !== workingModel; }));
+
         var data = await res.json();
         var raw = (((data.choices || [])[0] || {}).message || {}).content || '';
         return parseCleanJSON(raw);
@@ -1407,10 +1738,17 @@
   }
 
   function parseCleanJSON(text) {
-    return JSON.parse(text.replace(/```json/gi, '').replace(/```/g, '').trim());
+    var cleaned = String(text || '').replace(/```json/gi, '').replace(/```/g, '').trim();
+    var firstBrace = cleaned.indexOf('{');
+    var lastBrace = cleaned.lastIndexOf('}');
+    if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+      cleaned = cleaned.slice(firstBrace, lastBrace + 1);
+    }
+    return JSON.parse(cleaned);
   }
 
-  function resizeImageToBase64(file, maxSide) {
+  function resizeImageToBase64(file, maxSide, quality) {
+    var jpegQuality = typeof quality === 'number' ? quality : 0.82;
     return new Promise(function (resolve, reject) {
       var reader = new FileReader();
       reader.onload = function (e) {
@@ -1426,7 +1764,7 @@
           c.width = w;
           c.height = h;
           c.getContext('2d').drawImage(img, 0, 0, w, h);
-          resolve(c.toDataURL('image/jpeg', 0.85));
+          resolve(c.toDataURL('image/jpeg', jpegQuality));
         };
         img.onerror = reject;
         img.src = e.target.result;
@@ -1503,6 +1841,26 @@
     onClick('btnToday', function () { state.currentDate = new Date(); renderCalendar(); });
     onClick('btnTestNotification', triggerTestNotification);
     onClick('btnExportThemeJson', exportCurrentSkinJson);
+    onClick('btnOpenBatchAI', openBatchAiModal);
+    onClick('btnSwitchToBatchFromForm', function () {
+      closeModal('eventModalBackdrop');
+      openBatchAiModal();
+    });
+    onClick('btnAnalyzeBatchText', handleBatchTextAnalysis);
+    onClick('btnConfirmBatchImport', confirmBatchImport);
+
+    onClick('btnBatchSelectAll', function () {
+      for (var i = 0; i < state.batchExtractedItems.length; i++) state.batchExtractedItems[i].checked = true;
+      var boxes = document.querySelectorAll('#batchPreviewList input[type="checkbox"]');
+      for (var b = 0; b < boxes.length; b++) boxes[b].checked = true;
+    });
+
+    onClick('btnBatchDeselectAll', function () {
+      for (var i = 0; i < state.batchExtractedItems.length; i++) state.batchExtractedItems[i].checked = false;
+      var boxes = document.querySelectorAll('#batchPreviewList input[type="checkbox"]');
+      for (var b = 0; b < boxes.length; b++) boxes[b].checked = false;
+    });
+
     onClick('btnToggleImportJson', function () {
       var panel = document.getElementById('jsonImportPanel');
       if (panel) panel.classList.toggle('hidden');
@@ -1586,6 +1944,32 @@
       aiImg.addEventListener('change', function (e) {
         var f = e.target.files && e.target.files[0];
         if (f) handleAIImageUpload(f);
+        e.target.value = '';
+      });
+    }
+
+    var batchImg = document.getElementById('batchAiImageInput');
+    if (batchImg) {
+      batchImg.addEventListener('change', function (e) {
+        var f = e.target.files && e.target.files[0];
+        if (f) handleBatchImageUpload(f);
+        e.target.value = '';
+      });
+    }
+
+    var batchTxtFile = document.getElementById('batchTextFileInput');
+    if (batchTxtFile) {
+      batchTxtFile.addEventListener('change', function (e) {
+        var f = e.target.files && e.target.files[0];
+        if (!f) return;
+        var reader = new FileReader();
+        reader.onload = function (ev) {
+          var txt = ev.target && ev.target.result ? String(ev.target.result) : '';
+          var ta = document.getElementById('batchTextInput');
+          if (ta) ta.value = txt;
+          handleBatchTextAnalysis();
+        };
+        reader.readAsText(f);
         e.target.value = '';
       });
     }
@@ -1736,6 +2120,8 @@
       state.settings.aiProvider = document.getElementById('aiProviderSelect').value;
       state.settings.geminiKey = document.getElementById('geminiApiKey').value.trim();
       state.settings.groqKey = document.getElementById('groqApiKey').value.trim();
+      aiRuntimeCache.geminiModels = null;
+      aiRuntimeCache.groqModels = null;
       saveSettings();
       showToast('Configurazione AI salvata');
     });
