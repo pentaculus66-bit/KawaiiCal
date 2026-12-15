@@ -1545,7 +1545,7 @@
     }
 
     try {
-      var dataUrl = await resizeImageToBase64(file, 1152, 0.78);
+      var dataUrl = await resizeImageToBase64(file, 1600, 0.90);
       var base64Clean = dataUrl.split(',')[1];
       var catCatalog = buildCategoryCatalogForPrompt();
       var today = new Date();
@@ -1626,7 +1626,7 @@
     }
 
     try {
-      var dataUrl = await resizeImageToBase64(file, 1360, 0.8);
+      var dataUrl = await resizeImageToBase64(file, 2048, 0.92);
       var base64Clean = dataUrl.split(',')[1];
       var prompt = buildBatchExtractionPrompt(null);
 
@@ -1966,7 +1966,7 @@
   }
 
   function resizeImageToBase64(file, maxSide, quality) {
-    var jpegQuality = typeof quality === 'number' ? quality : 0.82;
+    var jpegQuality = typeof quality === 'number' ? quality : 0.92;
     return new Promise(function (resolve, reject) {
       var reader = new FileReader();
       reader.onload = function (e) {
@@ -1981,7 +1981,10 @@
           var c = document.createElement('canvas');
           c.width = w;
           c.height = h;
-          c.getContext('2d').drawImage(img, 0, 0, w, h);
+          var ctx = c.getContext('2d');
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, 0, 0, w, h);
           resolve(c.toDataURL('image/jpeg', jpegQuality));
         };
         img.onerror = reject;
