@@ -1819,8 +1819,7 @@
   function getOrderedGeminiModels() {
     var baseModels = [
       'gemini-3.8-flash',
-      'gemini-2.5-flash',
-      'gemini-2.5-flash-lite'
+      'gemini-3.5-flash-lite'
     ];
     if (Array.isArray(aiRuntimeCache.geminiModels) && aiRuntimeCache.geminiModels.length > 0) {
       return aiRuntimeCache.geminiModels.filter(function (m) { return m !== 'gemini-2.0-flash'; });
@@ -1888,7 +1887,7 @@
 
   function getOrderedGroqModels() {
     var baseModels = [
-      'meta-llama/llama-4-scout-17b-16e-instruct'
+      'qwen/qwen3.8-27b'
     ];
     if (Array.isArray(aiRuntimeCache.groqModels) && aiRuntimeCache.groqModels.length > 0) {
       return aiRuntimeCache.groqModels.filter(function (m) { return m.indexOf('maverick') === -1; });
