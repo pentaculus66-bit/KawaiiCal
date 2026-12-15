@@ -1604,3 +1604,143 @@ html[data-theme="dark"] .day-cell.has-events {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
   white-space: nowrap;
 }
+
+
+/* ==========================================================================
+   RIQUADRO AVVISI IMMINENTI / EVENTO IMMINENTE SOTTO IL CALENDARIO
+========================================================================== */
+.upcoming-card {
+  width: 100%;
+  min-width: 0;
+  background: var(--bg-surface);
+  border-radius: var(--radius-xl);
+  padding: 16px 14px 18px;
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+@media (min-width: 600px) {
+  .upcoming-card {
+    padding: 20px 22px 22px;
+  }
+}
+
+html[data-skin="natale_kawaii"] .upcoming-card {
+  border-radius: 34px;
+  box-shadow:
+    0 12px 28px rgba(201, 74, 103, 0.11),
+    inset 0 0 0 2px rgba(149, 213, 178, 0.28);
+}
+
+.upcoming-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.upcoming-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.upcoming-icon {
+  color: var(--primary);
+  font-size: 24px;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.upcoming-heading {
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.upcoming-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.upcoming-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--bg-surface-container);
+  border-left: 6px solid var(--cat-color, #D0BCFF);
+  border-radius: var(--radius-md);
+  padding: 11px 14px;
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.2s ease;
+}
+
+.upcoming-item:hover {
+  transform: translateX(2px);
+}
+
+.upcoming-item-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.upcoming-item-title {
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.upcoming-item-sub {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.upcoming-time-pill {
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.upcoming-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-container);
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+}

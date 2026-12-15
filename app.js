@@ -207,6 +207,7 @@
     initSwipeToCloseModals();
     syncNativeAlarms();
     startWebFallbackReminderLoop();
+    setInterval(renderUpcomingSection, 60000);
   }
 
   if (document.readyState === 'loading') {
@@ -776,6 +777,197 @@
     renderCalendar();
   }
 
+
+  /* ========================================================================
+     RIQUADRO AVVISI IMMINENTI / EVENTO IMMINENTE SOTTO IL CALENDARIO
+  ======================================================================== */
+  function parseEventDateTimeMs(ev) {
+    if (!ev || !ev.date) return NaN;
+    var pDate = ev.date.split('-');
+    var pTime = (ev.startTime || '09:00').split(':');
+    return new Date(
+      Number(pDate[0]),
+      Number(pDate[1]) - 1,
+      Number(pDate[2]),
+      Number(pTime[0] || 9),
+      Number(pTime[1] || 0),
+      0,
+      0
+    ).getTime();
+  }
+
+  function formatRelativeLeadTime(diffMs) {
+    if (diffMs <= 0) return 'Adesso';
+    var totalMins = Math.round(diffMs / 60000);
+    if (totalMins < 60) return 'Tra ' + totalMins + ' min';
+    var hours = Math.floor(totalMins / 60);
+    var remMins = totalMins % 60;
+    if (hours < 24) {
+      return remMins > 0 ? ('Tra ' + hours + 'h ' + remMins + 'm') : ('Tra ' + hours + 'h');
+    }
+    var days = Math.floor(hours / 24);
+    var remHours = hours % 24;
+    if (days === 1) {
+      return remHours > 0 ? ('Domani • ' + remHours + 'h') : 'Domani';
+    }
+    return 'Tra ' + days + ' giorni';
+  }
+
+  function formatShortEventDate(dateStr, startTime) {
+    var p = dateStr.split('-');
+    var dObj = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+    var dayLabel = new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric', month: 'short' }).format(dObj);
+    return dayLabel + (startTime ? (' • ' + startTime) : '');
+  }
+
+  function renderUpcomingSection() {
+    var listEl = document.getElementById('upcomingList');
+    var eyebrowEl = document.getElementById('upcomingEyebrow');
+    var headingEl = document.getElementById('upcomingHeading');
+    var iconEl = document.getElementById('upcomingIcon');
+    var countEl = document.getElementById('upcomingBadgeCount');
+    if (!listEl) return;
+
+    var now = Date.now();
+    // Finestra per considerare un avviso come "imminente": entro le prossime 48 ore
+    var imminentWindowMs = 48 * 60 * 60 * 1000;
+
+    var visibleEvents = state.events.filter(function (ev) {
+      return state.filterCategory === 'all' || ev.categoryId === state.filterCategory;
+    });
+
+    var imminentAlerts = [];
+    for (var i = 0; i < visibleEvents.length; i++) {
+      var ev = visibleEvents[i];
+      var eventMs = parseEventDateTimeMs(ev);
+      if (isNaN(eventMs)) continue;
+      var reminders = Array.isArray(ev.reminders) && ev.reminders.length > 0 ? ev.reminders : [60];
+      for (var r = 0; r < reminders.length; r++) {
+        var minsBefore = Number(reminders[r]);
+        var alertTriggerMs = eventMs - (minsBefore * 60 * 1000);
+        // Avviso già scattato da poco (fino a 15 min fa) oppure in arrivo entro 48 ore
+        if (alertTriggerMs >= now - (15 * 60 * 1000) && alertTriggerMs <= now + imminentWindowMs && eventMs >= now - (60 * 60 * 1000)) {
+          imminentAlerts.push({
+            ev: ev,
+            alertTriggerMs: alertTriggerMs,
+            eventMs: eventMs,
+            minsBefore: minsBefore
+          });
+        }
+      }
+    }
+
+    imminentAlerts.sort(function (a, b) { return a.alertTriggerMs - b.alertTriggerMs; });
+
+    listEl.innerHTML = '';
+
+    if (imminentAlerts.length > 0) {
+      if (eyebrowEl) eyebrowEl.textContent = 'Avvisi imminenti';
+      if (headingEl) headingEl.textContent = 'Promemoria in arrivo';
+      if (iconEl) iconEl.textContent = 'notifications_active';
+      if (countEl) countEl.textContent = String(imminentAlerts.length);
+
+      var maxAlerts = Math.min(imminentAlerts.length, 4);
+      for (var aIdx = 0; aIdx < maxAlerts; aIdx++) {
+        (function (item) {
+          var ev = item.ev;
+          var cat = findCategory(ev.categoryId) || { name: 'Generale', color: '#D0BCFF' };
+          var row = document.createElement('div');
+          row.className = 'upcoming-item';
+          row.style.setProperty('--cat-color', cat.color);
+          row.style.backgroundColor = hexToPastelRgba(cat.color, 0.20);
+
+          var whenAlert = formatRelativeLeadTime(item.alertTriggerMs - now);
+          var whenEvent = formatShortEventDate(ev.date, ev.startTime);
+          var offsetText = item.minsBefore === 0 ? 'All\'ora esatta' : ('-' + item.minsBefore + ' min');
+
+          row.innerHTML =
+            '<div class="upcoming-item-main">' +
+              '<div class="upcoming-item-title">' + escapeHtml(ev.title) + '</div>' +
+              '<div class="upcoming-item-sub">' +
+                '<span>' + escapeHtml(whenEvent) + '</span>' +
+                '<span>•</span>' +
+                '<span>' + escapeHtml(cat.name) + '</span>' +
+                '<span>•</span>' +
+                '<span>' + escapeHtml(offsetText) + '</span>' +
+              '</div>' +
+            '</div>' +
+            '<span class="upcoming-time-pill">' + escapeHtml(whenAlert) + '</span>';
+
+          row.addEventListener('click', function () {
+            openEventFormModal(ev);
+          });
+          listEl.appendChild(row);
+        })(imminentAlerts[aIdx]);
+      }
+      return;
+    }
+
+    // Nessun avviso imminente: mostra i prossimi eventi in ordine cronologico
+    var upcomingEvents = [];
+    for (var u = 0; u < visibleEvents.length; u++) {
+      var uEv = visibleEvents[u];
+      var uMs = parseEventDateTimeMs(uEv);
+      if (!isNaN(uMs) && uMs >= now - (30 * 60 * 1000)) {
+        upcomingEvents.push({ ev: uEv, ms: uMs });
+      }
+    }
+    upcomingEvents.sort(function (a, b) { return a.ms - b.ms; });
+
+    if (eyebrowEl) eyebrowEl.textContent = 'Nessun avviso imminente';
+    if (headingEl) headingEl.textContent = upcomingEvents.length > 0 ? 'Evento imminente' : 'Agenda libera';
+    if (iconEl) iconEl.textContent = upcomingEvents.length > 0 ? 'event_upcoming' : 'calendar_today';
+    if (countEl) countEl.textContent = String(upcomingEvents.length > 0 ? Math.min(upcomingEvents.length, 3) : 0);
+
+    if (upcomingEvents.length === 0) {
+      var emptyRow = document.createElement('div');
+      emptyRow.className = 'upcoming-empty';
+      emptyRow.innerHTML =
+        '<span>Nessun avviso né appuntamento in programma.</span>' +
+        '<button type="button" id="btnQuickAddFromUpcoming" class="chip-btn">Nuovo evento</button>';
+      listEl.appendChild(emptyRow);
+      var qBtn = document.getElementById('btnQuickAddFromUpcoming');
+      if (qBtn) {
+        qBtn.addEventListener('click', function () {
+          openEventFormModal(null, state.selectedDateStr);
+        });
+      }
+      return;
+    }
+
+    var maxUpcoming = Math.min(upcomingEvents.length, 3);
+    for (var eIdx = 0; eIdx < maxUpcoming; eIdx++) {
+      (function (uItem) {
+        var ev = uItem.ev;
+        var cat = findCategory(ev.categoryId) || { name: 'Generale', color: '#D0BCFF' };
+        var row = document.createElement('div');
+        row.className = 'upcoming-item';
+        row.style.setProperty('--cat-color', cat.color);
+        row.style.backgroundColor = hexToPastelRgba(cat.color, 0.18);
+
+        var whenEvent = formatShortEventDate(ev.date, ev.startTime);
+        var relText = formatRelativeLeadTime(uItem.ms - now);
+
+        row.innerHTML =
+          '<div class="upcoming-item-main">' +
+            '<div class="upcoming-item-title">' + escapeHtml(ev.title) + '</div>' +
+            '<div class="upcoming-item-sub">' +
+              '<span>' + escapeHtml(whenEvent) + '</span>' +
+              '<span>•</span>' +
+              '<span>' + escapeHtml(cat.name) + '</span>' +
+              (ev.location ? ('<span>•</span><span>' + escapeHtml(ev.location) + '</span>') : '') +
+            '</div>' +
+          '</div>' +
+          '<span class="upcoming-time-pill">' + escapeHtml(relText) + '</span>';
+
+        row.addEventListener('click', function () {
+          openEventFormModal(ev);
+        });
+        listEl.appendChild(row);
+      })(upcomingEvents[eIdx]);
+    }
+  }
+
   function renderCalendar() {
     var year = state.currentDate.getFullYear();
     var month = state.currentDate.getMonth();
@@ -810,6 +1002,7 @@
     for (var n = 1; n <= rem; n++) {
       grid.appendChild(createDayCell(new Date(year, month + 1, n), true, todayStr));
     }
+    renderUpcomingSection();
   }
 
   function buildDayCellBackground(dayEvents) {
