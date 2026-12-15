@@ -1508,17 +1508,23 @@
       throw new Error('Inserisci una chiave API Gemini o Groq nelle Impostazioni.');
     }
 
+    var hasImage = !!(imageOpts && (imageOpts.base64 || imageOpts.dataUrl));
+
     if (aiProvider === 'gemini' || (aiProvider === 'auto' && geminiKey)) {
       try {
         return await callGeminiFastAndAccurate(geminiKey, prompt, imageOpts);
       } catch (err) {
-        if (aiProvider === 'auto' && groqKey) {
-          return await callGroqFastAndAccurate(groqKey, prompt, imageOpts);
+        if (aiProvider === 'auto' && groqKey && !hasImage) {
+          return await callGroqFastAndAccurate(groqKey, prompt, null);
         }
         throw err;
       }
     }
-    return await callGroqFastAndAccurate(groqKey, prompt, imageOpts);
+
+    if (hasImage && !geminiKey) {
+      throw new Error('Sul piano gratuito Groq non sono attivi modelli vision per le immagini: inserisci una chiave Google Gemini o seleziona Google Gemini.');
+    }
+    return await callGroqFastAndAccurate(groqKey, prompt, null);
   }
 
   function buildCategoryCatalogForPrompt() {
@@ -1822,7 +1828,9 @@
       'gemini-3.5-flash-lite'
     ];
     if (Array.isArray(aiRuntimeCache.geminiModels) && aiRuntimeCache.geminiModels.length > 0) {
-      return aiRuntimeCache.geminiModels.filter(function (m) { return m !== 'gemini-2.0-flash'; });
+      return aiRuntimeCache.geminiModels.filter(function (m) {
+        return m !== 'gemini-2.0-flash' && m !== 'gemini-2.5-flash';
+      });
     }
     return baseModels;
   }
@@ -1887,10 +1895,13 @@
 
   function getOrderedGroqModels() {
     var baseModels = [
-      'qwen/qwen3.8-27b'
+      'qwen/qwen3.8-27b',
+      'openai/gpt-oss-20b'
     ];
     if (Array.isArray(aiRuntimeCache.groqModels) && aiRuntimeCache.groqModels.length > 0) {
-      return aiRuntimeCache.groqModels.filter(function (m) { return m.indexOf('maverick') === -1; });
+      return aiRuntimeCache.groqModels.filter(function (m) {
+        return m.indexOf('llama-4') === -1;
+      });
     }
     return baseModels;
   }
