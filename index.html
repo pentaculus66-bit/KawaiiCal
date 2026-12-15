@@ -41,10 +41,6 @@
       </div>
 
       <div class="top-bar-actions">
-        <button type="button" id="btnOpenBatchAI" class="tonal-btn compact-top-btn" title="Importa calendario o lista festività con AI">
-          <span class="material-symbols-rounded">auto_awesome</span>
-          <span>Importa AI</span>
-        </button>
         <button type="button" id="btnSettings" class="icon-btn tonal-btn" aria-label="Impostazioni" title="Impostazioni">
           <span class="material-symbols-rounded">settings</span>
         </button>
@@ -135,10 +131,33 @@
       <div id="upcomingList" class="upcoming-list"></div>
     </section>
 
-    <!-- FAB Flottante + -->
-    <button type="button" id="fabAdd" class="fab" aria-label="Nuovo appuntamento" title="Nuovo appuntamento">
-      <span class="material-symbols-rounded">add</span>
-    </button>
+    <!-- FAB Flottante + e azioni che scivolano fuori -->
+    <div id="fabMenuBackdrop" class="fab-menu-backdrop hidden" aria-hidden="true"></div>
+    <div id="fabSpeedDial" class="fab-speed-dial" role="group" aria-label="Azioni rapido inserimento">
+      <div id="fabActionsList" class="fab-actions-list hidden">
+        <button type="button" id="fabActionBatchAI" class="fab-sub-btn">
+          <span class="fab-sub-label">AI Calendario / Lista</span>
+          <span class="fab-sub-circle">
+            <span class="material-symbols-rounded">calendar_month</span>
+          </span>
+        </button>
+        <button type="button" id="fabActionSingleAI" class="fab-sub-btn">
+          <span class="fab-sub-label">AI Foto Singola</span>
+          <span class="fab-sub-circle">
+            <span class="material-symbols-rounded">photo_camera</span>
+          </span>
+        </button>
+        <button type="button" id="fabActionManual" class="fab-sub-btn">
+          <span class="fab-sub-label">Inserimento manuale</span>
+          <span class="fab-sub-circle">
+            <span class="material-symbols-rounded">edit_calendar</span>
+          </span>
+        </button>
+      </div>
+      <button type="button" id="fabAdd" class="fab" aria-label="Nuovo appuntamento" aria-expanded="false" title="Nuovo appuntamento">
+        <span class="material-symbols-rounded fab-plus-icon">add</span>
+      </button>
+    </div>
   </div>
 
   <!-- =========================================================
@@ -194,6 +213,7 @@
               <span class="material-symbols-rounded">photo_camera</span>
               <span>Singolo evento</span>
               <input type="file" id="aiImageInput" accept="image/*" hidden />
+              <input type="file" id="fabSingleAiImageInput" accept="image/*" hidden />
             </label>
             <button type="button" id="btnSwitchToBatchFromForm" class="tonal-btn file-upload-btn">
               <span class="material-symbols-rounded">calendar_month</span>

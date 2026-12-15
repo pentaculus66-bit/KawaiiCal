@@ -1744,3 +1744,99 @@ html[data-skin="natale_kawaii"] .upcoming-card {
   color: var(--text-secondary);
   font-size: 0.88rem;
 }
+
+
+/* ==========================================================================
+   FAB SPEED DIAL CON AZIONI SCIVOLANTI
+========================================================================== */
+.fab-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 10, 25, 0.28);
+  z-index: 38;
+}
+
+.fab-speed-dial {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 42;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.fab-actions-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.fab-sub-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  opacity: 0;
+  transform: translateY(18px) scale(0.92);
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.18s ease;
+}
+
+.fab-speed-dial.open .fab-sub-btn {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.fab-speed-dial.open .fab-sub-btn:nth-child(1) { transition-delay: 0.06s; }
+.fab-speed-dial.open .fab-sub-btn:nth-child(2) { transition-delay: 0.03s; }
+.fab-speed-dial.open .fab-sub-btn:nth-child(3) { transition-delay: 0s; }
+
+.fab-sub-label {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  padding: 7px 14px;
+  font-family: var(--font-body);
+  font-size: 0.84rem;
+  font-weight: 700;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+  white-space: nowrap;
+}
+
+.fab-sub-circle {
+  width: 48px;
+  height: 48px;
+  border-radius: 18px;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  border: 1.5px solid var(--primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+}
+
+.fab-speed-dial .fab {
+  position: static;
+  right: auto;
+  bottom: auto;
+}
+
+.fab-plus-icon {
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.fab-speed-dial.open .fab-plus-icon {
+  transform: rotate(45deg);
+}
+
+.fab-speed-dial:not(.open) .fab:hover {
+  transform: scale(1.06);
+}

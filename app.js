@@ -1497,7 +1497,7 @@
   }
 
   /* ========================================================================
-     MOTORE AI UNIFICATO (VELOCE CON CACHE MODELLI) + IMPORT MULTIPLO
+     MOTORE AI UNIFICATO (RAPIDO E PRECISO) + IMPORT MULTIPLO CON GRUPPI
   ======================================================================== */
   async function runAIExtraction(prompt, imageOpts) {
     var geminiKey = (state.settings.geminiKey || '').trim();
@@ -1510,34 +1510,49 @@
 
     if (aiProvider === 'gemini' || (aiProvider === 'auto' && geminiKey)) {
       try {
-        return await callGeminiWithFallback(geminiKey, prompt, imageOpts);
+        return await callGeminiFastAndAccurate(geminiKey, prompt, imageOpts);
       } catch (err) {
         if (aiProvider === 'auto' && groqKey) {
-          return await callGroqWithFallback(groqKey, prompt, imageOpts);
+          return await callGroqFastAndAccurate(groqKey, prompt, imageOpts);
         }
         throw err;
       }
     }
-    return await callGroqWithFallback(groqKey, prompt, imageOpts);
+    return await callGroqFastAndAccurate(groqKey, prompt, imageOpts);
   }
 
-  async function handleAIImageUpload(file) {
+  function buildCategoryCatalogForPrompt() {
+    return state.categories.map(function (c) {
+      return '{"id":"' + c.id + '","name":"' + c.name.replace(/"/g, '') + '"}';
+    }).join(', ');
+  }
+
+  async function handleAIImageUpload(file, openModalAfter) {
     if (!file) return;
     var statusEl = document.getElementById('aiStatusBanner');
+    if (openModalAfter) {
+      openEventFormModal(null, state.selectedDateStr);
+    }
     if (statusEl) {
       statusEl.classList.remove('hidden');
-      statusEl.textContent = '✨ Analisi immagine in corso...';
+      statusEl.textContent = '✨ Lettura rapida e precisa in corso...';
     }
 
     try {
-      var dataUrl = await resizeImageToBase64(file, 1024, 0.8);
+      // 1152px a qualità 0.78 bilancia velocità di upload e nitidezza di testi/orari
+      var dataUrl = await resizeImageToBase64(file, 1152, 0.78);
       var base64Clean = dataUrl.split(',')[1];
-      var catList = state.categories.map(function (c) { return c.id + ' (' + c.name + ')'; }).join(', ');
-      var todayIso = formatDateISO(new Date());
+      var catCatalog = buildCategoryCatalogForPrompt();
+      var today = new Date();
+      var todayIso = formatDateISO(today);
 
       var prompt =
-        'Estrai i dati del singolo appuntamento dall\'immagine. Oggi è ' + todayIso + '. ' +
-        'Rispondi SOLO con JSON valido: {"title":"","date":"YYYY-MM-DD","startTime":"HH:MM","endTime":"HH:MM","location":"","notes":"","categoryId":"scegli tra: ' + catList + '"}';
+        'Sei un estrattore di appuntamenti preciso. Data odierna: ' + todayIso + ' (' + today.getFullYear() + '). ' +
+        'Categorie disponibili: [' + catCatalog + ']. ' +
+        'Leggi con attenzione tutto il testo nell\'immagine (date esplicite o relative come "domani" o "lunedì", orari di inizio/fine, luogo, dettagli/note). ' +
+        'Se l\'anno non è scritto esplicitamente e la data è già passata nell\'anno corrente rispetto a ' + todayIso + ', usa l\'anno successivo. ' +
+        'Se non c\'è orario di fine, calcola +1 ora rispetto all\'ora di inizio (o usa "09:00" e "10:00" se assente). ' +
+        'Rispondi SOLO con JSON valido senza testo extra: {"title":"","date":"YYYY-MM-DD","startTime":"HH:MM","endTime":"HH:MM","location":"","notes":"","categoryId":""}';
 
       var extracted = await runAIExtraction(prompt, {
         base64: base64Clean,
@@ -1553,7 +1568,7 @@
         if (extracted.location) document.getElementById('eventLocation').value = extracted.location;
         if (extracted.notes) document.getElementById('eventNotes').value = extracted.notes;
         if (extracted.categoryId && findCategory(extracted.categoryId)) document.getElementById('eventCategory').value = extracted.categoryId;
-        if (statusEl) statusEl.textContent = '✅ Dati estratti! Controlla e salva.';
+        if (statusEl) statusEl.textContent = '✅ Dati estratti con precisione! Controlla e salva.';
       }
     } catch (e) {
       if (statusEl) statusEl.textContent = '❌ Errore AI: ' + (e.message || 'Controlla la chiave API.');
@@ -1571,21 +1586,26 @@
   }
 
   function buildBatchExtractionPrompt(extraSourceText) {
-    var catList = state.categories.map(function (c) { return c.id + ' (' + c.name + ')'; }).join(', ');
-    var todayIso = formatDateISO(new Date());
+    var catCatalog = buildCategoryCatalogForPrompt();
+    var today = new Date();
+    var todayIso = formatDateISO(today);
     var refHintEl = document.getElementById('batchRefYear');
     var refHint = refHintEl && refHintEl.value.trim() ? refHintEl.value.trim() : '';
 
     var p =
-      'Analizza il contenuto (foto di un calendario mensile/scolastico/turni oppure elenco di festività/appuntamenti). ' +
-      'Data odierna di riferimento: ' + todayIso + '. ' +
-      (refHint ? ('Contesto anno/mese fornito dall\'utente: "' + refHint + '". ') : '') +
-      'Estrai TUTTI gli eventi, festività, chiusure o appuntamenti presenti, assegnando a ciascuno la data esatta YYYY-MM-DD (se un evento copre un intervallo di più giorni consecutivi, genera una voce per ogni singola data dell\'intervallo). ' +
-      'Se non è indicato un orario, usa "09:00" e "10:00". ' +
-      'Rispondi SOLO con JSON valido nel formato: {"events":[{"title":"","date":"YYYY-MM-DD","startTime":"HH:MM","endTime":"HH:MM","location":"","notes":"","categoryId":"scegli tra: ' + catList + '"}]}';
+      'Sei un assistente esperto nell\'estrarre calendari scolastici, griglie mensili, turni e elenchi di festività o appuntamenti con massima precisione. ' +
+      'Data odierna: ' + todayIso + ' (anno corrente ' + today.getFullYear() + '). ' +
+      (refHint ? ('Contesto anno/mese indicato: "' + refHint + '". ') : ('Se nel calendario o nella lista non è indicato l\'anno, usa ' + today.getFullYear() + ' (o ' + (today.getFullYear() + 1) + ' se il periodo è chiaramente dell\'anno successivo). ')) +
+      'Categorie disponibili: [' + catCatalog + ']. ' +
+      'Regole di precisione: ' +
+      '1) Su una foto di calendario mensile o scolastico, abbina OGNI giorno evidenziato, cerchiato, colorato o annotato al numero del giorno e al mese/anno corretti. ' +
+      '2) Su una lista o testo di festività/appuntamenti, estrai OGNI singola voce con la sua data esatta YYYY-MM-DD (convertendo date testuali come "25 aprile", "1° maggio", "dal 23 dicembre al 6 gennaio"). ' +
+      '3) Se un evento o chiusura copre un intervallo di più giorni consecutivi (es. vacanze dal 23 al 26 dicembre), crea un oggetto separato per ciascun giorno dell\'intervallo con lo stesso titolo e orari. ' +
+      '4) Usa "09:00" e "10:00" se l\'orario non è indicato. ' +
+      'Rispondi SOLO con JSON valido: {"events":[{"title":"","date":"YYYY-MM-DD","startTime":"HH:MM","endTime":"HH:MM","location":"","notes":"","categoryId":""}]}';
 
     if (extraSourceText) {
-      p += '\n\nTESTO DA ANALIZZARE:\n' + extraSourceText;
+      p += '\n\nELENCO / TESTO DA ANALIZZARE:\n' + extraSourceText;
     }
     return p;
   }
@@ -1597,12 +1617,12 @@
     if (previewSec) previewSec.classList.add('hidden');
     if (statusEl) {
       statusEl.classList.remove('hidden');
-      statusEl.textContent = '✨ Lettura calendario e riconoscimento date in corso...';
+      statusEl.textContent = '✨ Analisi calendario e smistamento date in corso...';
     }
 
     try {
-      // Risoluzione 1536px per leggere bene anche griglie mensili fitte
-      var dataUrl = await resizeImageToBase64(file, 1536, 0.85);
+      // 1360px a qualità 0.8 mantiene i numeri e le scritte del calendario ben leggibili senza appesantire troppo
+      var dataUrl = await resizeImageToBase64(file, 1360, 0.8);
       var base64Clean = dataUrl.split(',')[1];
       var prompt = buildBatchExtractionPrompt(null);
 
@@ -1631,7 +1651,7 @@
     if (previewSec) previewSec.classList.add('hidden');
     if (statusEl) {
       statusEl.classList.remove('hidden');
-      statusEl.textContent = '✨ Estrazione date e festività dalla lista...';
+      statusEl.textContent = '✨ Analisi lista e estrazione date in corso...';
     }
 
     try {
@@ -1653,31 +1673,41 @@
 
     var rawItems = Array.isArray(result) ? result : (result && Array.isArray(result.events) ? result.events : []);
     var validItems = [];
+    var seenKeys = {};
 
     for (var i = 0; i < rawItems.length; i++) {
       var item = rawItems[i];
       if (!item || !item.date || !/^\d{4}-\d{2}-\d{2}$/.test(String(item.date).trim())) continue;
       var title = String(item.title || 'Evento').trim();
       if (!title) continue;
+      var dateStr = String(item.date).trim();
+      var startT = (item.startTime && /^\d{2}:\d{2}$/.test(item.startTime)) ? item.startTime : '09:00';
+      var endT = (item.endTime && /^\d{2}:\d{2}$/.test(item.endTime)) ? item.endTime : '10:00';
+      var dedupKey = dateStr + '|' + startT + '|' + title.toLowerCase();
+      if (seenKeys[dedupKey]) continue;
+      seenKeys[dedupKey] = true;
+
       var catId = (item.categoryId && findCategory(item.categoryId)) ? item.categoryId : fallbackCatId;
 
       validItems.push({
         checked: true,
         title: title,
-        date: String(item.date).trim(),
-        startTime: (item.startTime && /^\d{2}:\d{2}$/.test(item.startTime)) ? item.startTime : '09:00',
-        endTime: (item.endTime && /^\d{2}:\d{2}$/.test(item.endTime)) ? item.endTime : '10:00',
+        date: dateStr,
+        startTime: startT,
+        endTime: endT,
         categoryId: catId,
         location: String(item.location || '').trim(),
         notes: String(item.notes || '').trim()
       });
     }
 
-    validItems.sort(function (a, b) { return a.date.localeCompare(b.date); });
+    validItems.sort(function (a, b) {
+      return a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime);
+    });
     state.batchExtractedItems = validItems;
 
     if (validItems.length === 0) {
-      if (statusEl) statusEl.textContent = '⚠️ Nessuna data valida riconosciuta. Prova a specificare l\'anno di riferimento o usa un\'immagine più nitida.';
+      if (statusEl) statusEl.textContent = '⚠️ Nessun appuntamento valido riconosciuto. Specifica l\'anno/mese o riprova con testo/foto più chiari.';
       if (previewSec) previewSec.classList.add('hidden');
       return;
     }
@@ -1717,6 +1747,13 @@
     if (previewSec) previewSec.classList.remove('hidden');
   }
 
+  function isConsecutiveDayStr(prevIso, currIso) {
+    if (!prevIso || !currIso || prevIso === currIso) return false;
+    var p = prevIso.split('-');
+    var nextDay = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]) + 1);
+    return formatDateISO(nextDay) === currIso;
+  }
+
   function confirmBatchImport() {
     var selected = state.batchExtractedItems.filter(function (x) { return x.checked; });
     if (selected.length === 0) {
@@ -1724,76 +1761,78 @@
       return;
     }
 
-    for (var i = 0; i < selected.length; i++) {
-      var item = selected[i];
-      state.events.push({
-        id: 'ev_' + Date.now() + '_' + i + '_' + Math.floor(Math.random() * 10000),
-        groupId: null,
-        title: item.title,
-        date: item.date,
-        startTime: item.startTime,
-        endTime: item.endTime,
-        categoryId: item.categoryId,
-        repeat: 'none',
-        reminders: [60],
-        location: item.location,
-        notes: item.notes
-      });
+    // Raggruppa sequenze di giorni consecutivi con lo stesso titolo e orario in un unico groupId
+    var sorted = selected.slice().sort(function (a, b) {
+      return a.date.localeCompare(b.date) || a.title.localeCompare(b.title);
+    });
+
+    var runs = [];
+    for (var i = 0; i < sorted.length; i++) {
+      var cur = sorted[i];
+      var placed = false;
+      for (var r = runs.length - 1; r >= 0; r--) {
+        var run = runs[r];
+        var lastInRun = run[run.length - 1];
+        if (
+          lastInRun.title.toLowerCase() === cur.title.toLowerCase() &&
+          lastInRun.startTime === cur.startTime &&
+          isConsecutiveDayStr(lastInRun.date, cur.date)
+        ) {
+          run.push(cur);
+          placed = true;
+          break;
+        }
+      }
+      if (!placed) {
+        runs.push([cur]);
+      }
+    }
+
+    var createdCount = 0;
+    for (var g = 0; g < runs.length; g++) {
+      var groupItems = runs[g];
+      var groupId = groupItems.length > 1 ? ('grp_batch_' + Date.now() + '_' + g) : null;
+      for (var m = 0; m < groupItems.length; m++) {
+        var item = groupItems[m];
+        state.events.push({
+          id: 'ev_' + Date.now() + '_' + createdCount + '_' + Math.floor(Math.random() * 10000),
+          groupId: groupId,
+          title: item.title,
+          date: item.date,
+          startTime: item.startTime,
+          endTime: item.endTime,
+          categoryId: item.categoryId,
+          repeat: 'none',
+          reminders: [60],
+          location: item.location,
+          notes: item.notes
+        });
+        createdCount++;
+      }
     }
 
     saveEvents();
-    var firstParts = selected[0].date.split('-');
+    var firstParts = sorted[0].date.split('-');
     state.currentDate = new Date(Number(firstParts[0]), Number(firstParts[1]) - 1, Number(firstParts[2]));
     renderCalendar();
     closeModal('batchAiModalBackdrop');
-    showToast('Importati ' + selected.length + ' eventi nel calendario!');
+    showToast('Importati ' + createdCount + ' eventi nel calendario!');
   }
 
-  async function discoverGeminiFlashModels(apiKey) {
+  function getOrderedGeminiModels() {
+    var baseModels = [
+      'gemini-2.5-flash',
+      'gemini-2.5-flash-lite',
+      'gemini-2.0-flash'
+    ];
     if (Array.isArray(aiRuntimeCache.geminiModels) && aiRuntimeCache.geminiModels.length > 0) {
       return aiRuntimeCache.geminiModels;
     }
-    var preferred = [
-      'gemini-2.5-flash',
-      'gemini-2.5-flash-lite',
-      'gemini-2.0-flash',
-      'gemini-2.0-flash-001',
-      'gemini-flash-latest'
-    ];
-    try {
-      var listUrl = 'https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(apiKey);
-      var res = await fetch(listUrl);
-      if (!res.ok) return preferred;
-      var payload = await res.json();
-      var available = [];
-      var modelsArr = Array.isArray(payload.models) ? payload.models : [];
-      for (var i = 0; i < modelsArr.length; i++) {
-        var m = modelsArr[i];
-        var methods = Array.isArray(m.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
-        if (methods.indexOf('generateContent') === -1) continue;
-        var cleanName = String(m.name || '').replace(/^models\//, '');
-        if (/gemini.*flash/i.test(cleanName) && !/embedding|tts|image-generation|live|audio/i.test(cleanName)) {
-          available.push(cleanName);
-        }
-      }
-      if (available.length === 0) return preferred;
-      available.sort(function (a, b) {
-        var ia = preferred.indexOf(a);
-        var ib = preferred.indexOf(b);
-        if (ia !== -1 && ib !== -1) return ia - ib;
-        if (ia !== -1) return -1;
-        if (ib !== -1) return 1;
-        return b.localeCompare(a);
-      });
-      aiRuntimeCache.geminiModels = available;
-      return available;
-    } catch (e) {
-      return preferred;
-    }
+    return baseModels;
   }
 
-  async function callGeminiWithFallback(apiKey, prompt, imageOpts) {
-    var models = await discoverGeminiFlashModels(apiKey);
+  async function callGeminiFastAndAccurate(apiKey, prompt, imageOpts) {
+    var models = getOrderedGeminiModels();
     var versions = aiRuntimeCache.geminiPreferredVersion === 'v1' ? ['v1', 'v1beta'] : ['v1beta', 'v1'];
     var lastErr = null;
 
@@ -1809,8 +1848,8 @@
           var bodyObj = {
             contents: [{ parts: parts }],
             generationConfig: versions[v] === 'v1beta'
-              ? { temperature: 0.1, responseMimeType: 'application/json' }
-              : { temperature: 0.1 }
+              ? { temperature: 0, responseMimeType: 'application/json' }
+              : { temperature: 0 }
           };
 
           var res = await fetch(url, {
@@ -1827,10 +1866,11 @@
                 errDetail = ' (' + errJson.error.message + ')';
               }
             } catch (_e) {}
-            throw new Error('HTTP ' + res.status + errDetail);
+            var errObj = new Error('HTTP ' + res.status + errDetail);
+            errObj.status = res.status;
+            throw errObj;
           }
 
-          // Promuove in testa alla cache il modello/versione funzionante per le chiamate successive
           aiRuntimeCache.geminiPreferredVersion = versions[v];
           var workingModel = models[i];
           aiRuntimeCache.geminiModels = [workingModel].concat(models.filter(function (m) { return m !== workingModel; }));
@@ -1840,54 +1880,29 @@
           return parseCleanJSON((raw && raw[0] && raw[0].text) || '');
         } catch (e) {
           lastErr = e;
+          // Se la chiave non è valida o è esaurita la quota, non sprecare tempo su altri modelli
+          if (e && (e.status === 400 || e.status === 401 || e.status === 403 || e.status === 429)) {
+            throw e;
+          }
         }
       }
     }
     throw lastErr || new Error('Gemini non disponibile');
   }
 
-  async function discoverGroqVisionModels(apiKey) {
+  function getOrderedGroqModels() {
+    var baseModels = [
+      'meta-llama/llama-4-scout-17b-16e-instruct',
+      'meta-llama/llama-4-maverick-17b-128e-instruct'
+    ];
     if (Array.isArray(aiRuntimeCache.groqModels) && aiRuntimeCache.groqModels.length > 0) {
       return aiRuntimeCache.groqModels;
     }
-    var preferred = [
-      'meta-llama/llama-4-scout-17b-16e-instruct',
-      'meta-llama/llama-4-maverick-17b-128e-instruct',
-      'llama-3.2-90b-vision-preview',
-      'llama-3.2-11b-vision-preview'
-    ];
-    try {
-      var res = await fetch('https://api.groq.com/openai/v1/models', {
-        headers: { 'Authorization': 'Bearer ' + apiKey }
-      });
-      if (!res.ok) return preferred;
-      var payload = await res.json();
-      var list = Array.isArray(payload.data) ? payload.data : [];
-      var found = [];
-      for (var i = 0; i < list.length; i++) {
-        var id = String(list[i].id || '');
-        if (/llama-4|vision/i.test(id)) {
-          found.push(id);
-        }
-      }
-      if (found.length === 0) return preferred;
-      found.sort(function (a, b) {
-        var ia = preferred.indexOf(a);
-        var ib = preferred.indexOf(b);
-        if (ia !== -1 && ib !== -1) return ia - ib;
-        if (ia !== -1) return -1;
-        if (ib !== -1) return 1;
-        return a.localeCompare(b);
-      });
-      aiRuntimeCache.groqModels = found;
-      return found;
-    } catch (e) {
-      return preferred;
-    }
+    return baseModels;
   }
 
-  async function callGroqWithFallback(apiKey, prompt, imageOpts) {
-    var models = await discoverGroqVisionModels(apiKey);
+  async function callGroqFastAndAccurate(apiKey, prompt, imageOpts) {
+    var models = getOrderedGroqModels();
     var lastErr = null;
     for (var i = 0; i < models.length; i++) {
       try {
@@ -1901,7 +1916,7 @@
           headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
           body: JSON.stringify({
             model: models[i],
-            temperature: 0.1,
+            temperature: 0,
             response_format: { type: 'json_object' },
             messages: [{ role: 'user', content: contentArr }]
           })
@@ -1914,7 +1929,9 @@
               errDetail = ' (' + errJson.error.message + ')';
             }
           } catch (_e) {}
-          throw new Error('HTTP ' + res.status + errDetail);
+          var errObj = new Error('HTTP ' + res.status + errDetail);
+          errObj.status = res.status;
+          throw errObj;
         }
 
         var workingModel = models[i];
@@ -1925,6 +1942,9 @@
         return parseCleanJSON(raw);
       } catch (e) {
         lastErr = e;
+        if (e && (e.status === 401 || e.status === 403 || e.status === 429)) {
+          throw e;
+        }
       }
     }
     throw lastErr || new Error('Groq non disponibile');
@@ -2129,7 +2149,67 @@
       }
     });
 
-    onClick('fabAdd', function () { openEventFormModal(null, state.selectedDateStr); });
+    function setFabSpeedDialOpen(isOpen) {
+      var dial = document.getElementById('fabSpeedDial');
+      var list = document.getElementById('fabActionsList');
+      var backdrop = document.getElementById('fabMenuBackdrop');
+      var fabBtn = document.getElementById('fabAdd');
+      if (!dial || !list || !fabBtn) return;
+
+      if (isOpen) {
+        list.classList.remove('hidden');
+        if (backdrop) backdrop.classList.remove('hidden');
+        requestAnimationFrame(function () {
+          dial.classList.add('open');
+        });
+        fabBtn.setAttribute('aria-expanded', 'true');
+      } else {
+        dial.classList.remove('open');
+        if (backdrop) backdrop.classList.add('hidden');
+        fabBtn.setAttribute('aria-expanded', 'false');
+        setTimeout(function () {
+          if (!dial.classList.contains('open')) {
+            list.classList.add('hidden');
+          }
+        }, 200);
+      }
+    }
+
+    onClick('fabAdd', function (e) {
+      e.stopPropagation();
+      var dial = document.getElementById('fabSpeedDial');
+      var isCurrentlyOpen = dial && dial.classList.contains('open');
+      setFabSpeedDialOpen(!isCurrentlyOpen);
+    });
+
+    onClick('fabMenuBackdrop', function () {
+      setFabSpeedDialOpen(false);
+    });
+
+    onClick('fabActionManual', function () {
+      setFabSpeedDialOpen(false);
+      openEventFormModal(null, state.selectedDateStr);
+    });
+
+    onClick('fabActionSingleAI', function () {
+      setFabSpeedDialOpen(false);
+      var inp = document.getElementById('fabSingleAiImageInput');
+      if (inp) inp.click();
+    });
+
+    onClick('fabActionBatchAI', function () {
+      setFabSpeedDialOpen(false);
+      openBatchAiModal();
+    });
+
+    var fabSingleImg = document.getElementById('fabSingleAiImageInput');
+    if (fabSingleImg) {
+      fabSingleImg.addEventListener('change', function (e) {
+        var f = e.target.files && e.target.files[0];
+        if (f) handleAIImageUpload(f, true);
+        e.target.value = '';
+      });
+    }
     onClick('btnAddFromDay', function () { closeModal('dayModalBackdrop'); openEventFormModal(null, state.selectedDateStr); });
 
     var aiImg = document.getElementById('aiImageInput');
