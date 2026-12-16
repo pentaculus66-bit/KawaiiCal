@@ -131,6 +131,44 @@
       <div id="upcomingList" class="upcoming-list"></div>
     </section>
 
+    <!-- Riquadro Home: Anteprima ed elaborazione eventi estrapolati dal file .ics -->
+    <section id="homeIcsReviewCard" class="upcoming-card hidden" aria-live="polite">
+      <div class="upcoming-header">
+        <div class="upcoming-title-wrap">
+          <span class="material-symbols-rounded upcoming-icon">event_available</span>
+          <div>
+            <span class="eyebrow">Importazione Google Calendar</span>
+            <h3 id="icsPreviewCount" class="upcoming-heading">0 eventi trovati</h3>
+          </div>
+        </div>
+        <button type="button" id="btnDismissHomeIcsCard" class="icon-btn" aria-label="Chiudi anteprima .ics" title="Chiudi">
+          <span class="material-symbols-rounded">close</span>
+        </button>
+      </div>
+
+      <div id="icsHomeStatusBanner" class="ai-status"></div>
+
+      <div class="batch-preview-header" style="margin-top: 10px;">
+        <span class="settings-hint" style="margin:0;">Seleziona gli eventi da aggiungere:</span>
+        <div class="batch-select-toggles">
+          <button type="button" id="icsSelectAll" class="chip-btn">Tutti</button>
+          <button type="button" id="icsDeselectAll" class="chip-btn">Nessuno</button>
+        </div>
+      </div>
+
+      <div id="icsPreviewList" class="batch-preview-list" style="margin-top: 10px;"></div>
+
+      <div class="json-theme-actions" style="margin-top: 12px;">
+        <button type="button" id="btnCancelIcsImport" class="tonal-btn">
+          Annulla
+        </button>
+        <button type="button" id="btnConfirmIcsImport" class="filled-btn">
+          <span class="material-symbols-rounded">download_done</span>
+          Importa selezionati
+        </button>
+      </div>
+    </section>
+
     <!-- FAB Flottante + e azioni che scivolano fuori -->
     <div id="fabMenuBackdrop" class="fab-menu-backdrop hidden" aria-hidden="true"></div>
     <div id="fabSpeedDial" class="fab-speed-dial" role="group" aria-label="Azioni rapido inserimento">
@@ -559,21 +597,6 @@
           </label>
 
           <div id="icsStatusBanner" class="ai-status hidden"></div>
-
-          <div id="icsPreviewSection" class="batch-preview-section hidden">
-            <div class="batch-preview-header">
-              <strong id="icsPreviewCount">0 eventi trovati</strong>
-              <div class="batch-select-toggles">
-                <button type="button" id="icsSelectAll" class="chip-btn">Tutti</button>
-                <button type="button" id="icsDeselectAll" class="chip-btn">Nessuno</button>
-              </div>
-            </div>
-            <div id="icsPreviewList" class="batch-preview-list"></div>
-            <button type="button" id="btnConfirmIcsImport" class="filled-btn full-width">
-              <span class="material-symbols-rounded">download_done</span>
-              Importa eventi selezionati
-            </button>
-          </div>
         </section>
       </div>
     </div>

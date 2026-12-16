@@ -2175,19 +2175,25 @@
     return false;
   }
 
+  function closeHomeIcsReviewCard() {
+    var homeCard = document.getElementById('homeIcsReviewCard');
+    if (homeCard) homeCard.classList.add('hidden');
+    state.icsImportedItems = [];
+  }
+
   async function handleIcsFileUpload(file) {
     if (!file) return;
-    var statusEl = document.getElementById('icsStatusBanner');
-    var previewSec = document.getElementById('icsPreviewSection');
+    var settingsStatusEl = document.getElementById('icsStatusBanner');
+    var homeCard = document.getElementById('homeIcsReviewCard');
+    var homeStatusEl = document.getElementById('icsHomeStatusBanner');
     var listEl = document.getElementById('icsPreviewList');
     var countEl = document.getElementById('icsPreviewCount');
     var catSel = document.getElementById('icsDefaultCategory');
     var chosenCatId = (catSel && catSel.value) || state.categories[0].id;
 
-    if (previewSec) previewSec.classList.add('hidden');
-    if (statusEl) {
-      statusEl.classList.remove('hidden');
-      statusEl.textContent = '⏳ Lettura file .ics in corso...';
+    if (settingsStatusEl) {
+      settingsStatusEl.classList.remove('hidden');
+      settingsStatusEl.textContent = '⏳ Lettura file .ics in corso...';
     }
 
     try {
@@ -2219,12 +2225,14 @@
       state.icsImportedItems = prepared;
 
       if (prepared.length === 0) {
-        if (statusEl) statusEl.textContent = '⚠️ Nessun evento trovato nel file .ics selezionato.';
+        if (settingsStatusEl) settingsStatusEl.textContent = '⚠️ Nessun evento trovato nel file .ics selezionato.';
         return;
       }
 
-      if (statusEl) {
-        statusEl.textContent = '✅ Trovati ' + prepared.length + ' eventi' +
+      if (settingsStatusEl) settingsStatusEl.classList.add('hidden');
+
+      if (homeStatusEl) {
+        homeStatusEl.textContent = '✅ Trovati ' + prepared.length + ' eventi' +
           (dupCount > 0 ? (' (' + dupCount + ' già presenti, deselezionati di default)') : '') + '.';
       }
       if (countEl) {
@@ -2261,9 +2269,16 @@
         }
       }
 
-      if (previewSec) previewSec.classList.remove('hidden');
+      // Chiude le impostazioni e mostra subito il pannello con l'elenco estrapolato in Home
+      closeModal('settingsModalBackdrop');
+      if (homeCard) {
+        homeCard.classList.remove('hidden');
+        setTimeout(function () {
+          homeCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 80);
+      }
     } catch (e) {
-      if (statusEl) statusEl.textContent = '❌ Errore lettura file .ics: ' + (e.message || 'Formato non valido.');
+      if (settingsStatusEl) settingsStatusEl.textContent = '❌ Errore lettura file .ics: ' + (e.message || 'Formato non valido.');
     }
   }
 
@@ -2297,6 +2312,7 @@
     saveEvents();
     var firstParts = selected[0].date.split('-');
     state.currentDate = new Date(Number(firstParts[0]), Number(firstParts[1]) - 1, Number(firstParts[2]));
+    closeHomeIcsReviewCard();
     renderCalendar();
     showToast('Importati ' + selected.length + ' eventi da Google Calendar!');
   }
@@ -2735,6 +2751,8 @@
     });
 
     onClick('btnConfirmIcsImport', confirmIcsImport);
+    onClick('btnDismissHomeIcsCard', closeHomeIcsReviewCard);
+    onClick('btnCancelIcsImport', closeHomeIcsReviewCard);
 
     var closeBtns = document.querySelectorAll('[data-close-modal]');
     for (var j = 0; j < closeBtns.length; j++) {
