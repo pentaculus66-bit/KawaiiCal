@@ -1884,3 +1884,133 @@ html[data-skin="natale_kawaii"] .upcoming-card {
 .fab-speed-dial:not(.open) .fab:hover {
   transform: scale(1.06);
 }
+
+/* ============================================================================
+   RIORDINO SCHEDE CALENDARIO <-> AVVISI CON BOLLA OSCILLANTE E SCIVOLATA INCROCIATA
+============================================================================ */
+.home-reorder-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  position: relative;
+  width: 100%;
+}
+
+.home-reorder-stack[data-order="upcoming-first"] #upcomingCard {
+  order: 1;
+}
+
+.home-reorder-stack[data-order="upcoming-first"] #reorderSwapBridge {
+  order: 2;
+}
+
+.home-reorder-stack[data-order="upcoming-first"] #calendarCard {
+  order: 3;
+}
+
+.home-reorder-stack[data-order="upcoming-first"] #multiSelectBar {
+  order: 4;
+}
+
+.home-reorder-stack[data-order="calendar-first"] #calendarCard {
+  order: 1;
+}
+
+.home-reorder-stack[data-order="calendar-first"] #multiSelectBar {
+  order: 2;
+}
+
+.home-reorder-stack[data-order="calendar-first"] #reorderSwapBridge {
+  order: 3;
+}
+
+.home-reorder-stack[data-order="calendar-first"] #upcomingCard {
+  order: 4;
+}
+
+.reorder-card {
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease, box-shadow 0.25s ease;
+}
+
+.home-reorder-stack.reordering-mode .reorder-card {
+  transform: scale(0.952);
+  box-shadow: 0 10px 26px rgba(103, 80, 164, 0.16);
+}
+
+.reorder-swap-bridge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  margin: -10px 0;
+  position: relative;
+  z-index: 28;
+}
+
+@keyframes kawaiiBubbleOscillate {
+  0%, 100% {
+    transform: translateY(0px) rotate(-5deg) scale(1);
+  }
+  25% {
+    transform: translateY(-2.5px) rotate(5deg) scale(1.03);
+  }
+  50% {
+    transform: translateY(1.5px) rotate(-4deg) scale(0.99);
+  }
+  75% {
+    transform: translateY(-2px) rotate(4deg) scale(1.02);
+  }
+}
+
+@keyframes kawaiiChaseSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(180deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.reorder-swap-bubble {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  color: #5D429E;
+  border: 2px solid var(--border-subtle);
+  box-shadow: 0 8px 22px rgba(40, 16, 78, 0.22);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  animation: kawaiiBubbleOscillate 2.1s ease-in-out infinite;
+  transition: box-shadow 0.18s ease, background-color 0.18s ease;
+}
+
+.reorder-swap-bubble:hover {
+  background: var(--primary-container);
+  box-shadow: 0 10px 26px rgba(40, 16, 78, 0.28);
+}
+
+.reorder-swap-bubble:active {
+  transform: scale(0.92);
+}
+
+.reorder-chase-icon {
+  font-size: 25px;
+  font-weight: 700;
+  animation: kawaiiChaseSpin 3.4s linear infinite;
+}
+
+.reorder-card.cross-slide-up {
+  opacity: 0.35;
+  transform: scale(0.94) translateY(-22px);
+}
+
+.reorder-card.cross-slide-down {
+  opacity: 0.35;
+  transform: scale(0.94) translateY(22px);
+}

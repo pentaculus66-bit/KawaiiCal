@@ -206,6 +206,7 @@
     initColorWheel();
     bindEvents();
     initSwipeToCloseModals();
+    bindHomeCardReorderGestures();
     syncNativeAlarms();
     startWebFallbackReminderLoop();
     setInterval(renderUpcomingSection, 60000);
@@ -2318,6 +2319,109 @@
     closeHomeIcsReviewCard();
     renderCalendar();
     showToast('Importati ' + selected.length + ' eventi da Google Calendar!');
+  }
+
+
+  /* ========================================================================
+     RIORDINO SCHEDE CALENDARIO <-> AVVISI (LONG-PRESS + BOLLA SCIVOLATA)
+  ======================================================================== */
+  var homeReorderMode = false;
+  var homeCardsOrder = 'calendar-first';
+
+  function setHomeReorderMode(active) {
+    homeReorderMode = !!active;
+    var stack = document.getElementById('homeReorderStack');
+    var bridge = document.getElementById('reorderSwapBridge');
+    if (stack) {
+      stack.classList.toggle('reordering-mode', homeReorderMode);
+    }
+    if (bridge) {
+      bridge.classList.toggle('hidden', !homeReorderMode);
+    }
+  }
+
+  function swapHomeCardsWithCrossSlide() {
+    var stack = document.getElementById('homeReorderStack');
+    var calCard = document.getElementById('calendarCard');
+    var upgCard = document.getElementById('upcomingCard');
+    if (!stack || !calCard || !upgCard) return;
+
+    var goingUpcomingFirst = homeCardsOrder === 'calendar-first';
+    if (goingUpcomingFirst) {
+      calCard.classList.add('cross-slide-down');
+      upgCard.classList.add('cross-slide-up');
+    } else {
+      calCard.classList.add('cross-slide-up');
+      upgCard.classList.add('cross-slide-down');
+    }
+
+    setTimeout(function () {
+      homeCardsOrder = goingUpcomingFirst ? 'upcoming-first' : 'calendar-first';
+      stack.setAttribute('data-order', homeCardsOrder);
+
+      calCard.classList.remove('cross-slide-up', 'cross-slide-down');
+      upgCard.classList.remove('cross-slide-up', 'cross-slide-down');
+      setHomeReorderMode(false);
+      showToast(homeCardsOrder === 'upcoming-first' ? 'Avvisi spostati sopra il calendario' : 'Calendario spostato sopra gli avvisi');
+    }, 240);
+  }
+
+  function bindHomeCardReorderGestures() {
+    var calCard = document.getElementById('calendarCard');
+    var upgCard = document.getElementById('upcomingCard');
+    var swapBtn = document.getElementById('btnSwapHomeCards');
+
+    function attachLongPress(cardEl, isCalendar) {
+      if (!cardEl) return;
+      var timer = null;
+      var triggered = false;
+
+      cardEl.addEventListener('pointerdown', function (e) {
+        if (e.target && e.target.closest('button, input, select')) return;
+        // Sul calendario, il long-press sui singoli giorni attiva la selezione multipla giorni:
+        // qui attiviamo il riordino schede se si tiene premuto sull'header del mese o sul bordo superiore/bianco
+        if (isCalendar && e.target && e.target.closest('#calendarGrid, .day-cell')) return;
+
+        triggered = false;
+        timer = setTimeout(function () {
+          triggered = true;
+          setHomeReorderMode(true);
+          if (navigator.vibrate) navigator.vibrate(25);
+          showToast('Tocca la bolla al centro per invertire le schede');
+        }, 480);
+      });
+
+      cardEl.addEventListener('pointerup', function () { clearTimeout(timer); });
+      cardEl.addEventListener('pointerleave', function () { clearTimeout(timer); });
+      cardEl.addEventListener('pointercancel', function () { clearTimeout(timer); });
+
+      cardEl.addEventListener('click', function () {
+        if (triggered) {
+          triggered = false;
+          return;
+        }
+        if (homeReorderMode) {
+          var bridge = document.getElementById('reorderSwapBridge');
+          if (bridge) bridge.classList.remove('hidden');
+        }
+      });
+    }
+
+    attachLongPress(calCard, true);
+    attachLongPress(upgCard, false);
+
+    if (swapBtn) {
+      swapBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        swapHomeCardsWithCrossSlide();
+      });
+    }
+
+    document.addEventListener('click', function (e) {
+      if (!homeReorderMode) return;
+      if (e.target && e.target.closest('#homeReorderStack')) return;
+      setHomeReorderMode(false);
+    });
   }
 
   function initSwipeToCloseModals() {

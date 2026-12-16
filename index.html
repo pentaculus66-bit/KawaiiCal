@@ -68,66 +68,76 @@
       </div>
     </section>
 
-    <!-- Navigazione Mese + Swipe Orizzontale -->
-    <main class="calendar-card" id="calendarCard">
-      <button type="button" id="btnCancelMultiSelectFloating" class="floating-multiselect-close hidden" aria-label="Annulla selezione multipla" title="Annulla selezione multipla">
-        <span class="material-symbols-rounded">close</span>
-      </button>
-      <div class="month-header">
-        <button type="button" id="prevMonth" class="icon-btn" aria-label="Mese precedente">
-          <span class="material-symbols-rounded">chevron_left</span>
+    <!-- Contenitore scambiabile Calendario <-> Avvisi Imminenti -->
+    <div id="homeReorderStack" class="home-reorder-stack" data-order="calendar-first">
+      <!-- Navigazione Mese + Swipe Orizzontale -->
+      <main class="calendar-card reorder-card" id="calendarCard" data-reorder-slot="calendar">
+        <button type="button" id="btnCancelMultiSelectFloating" class="floating-multiselect-close hidden" aria-label="Annulla selezione multipla" title="Annulla selezione multipla">
+          <span class="material-symbols-rounded">close</span>
         </button>
-        <div class="month-title-group">
-          <h2 id="currentMonthLabel">Dicembre 2026</h2>
-          <button type="button" id="btnToday" class="chip-btn">Oggi</button>
-        </div>
-        <button type="button" id="nextMonth" class="icon-btn" aria-label="Mese successivo">
-          <span class="material-symbols-rounded">chevron_right</span>
-        </button>
-      </div>
-
-      <div class="weekdays-grid">
-        <div>Lun</div>
-        <div>Mar</div>
-        <div>Mer</div>
-        <div>Gio</div>
-        <div>Ven</div>
-        <div>Sab</div>
-        <div>Dom</div>
-      </div>
-
-      <div id="calendarGrid" class="days-grid" role="grid"></div>
-    </main>
-
-    <!-- Barra contestuale per giornate selezionate in modalità multi-selezione -->
-    <div id="multiSelectBar" class="multi-select-bar hidden" role="region" aria-label="Azioni selezione multipla">
-      <div class="multi-select-info">
-        <span class="material-symbols-rounded">check_box</span>
-        <span id="multiSelectCountText">0 giorni selezionati</span>
-      </div>
-      <div class="multi-select-actions">
-        <button type="button" id="btnClearMultiSelect" class="chip-btn">Annulla</button>
-        <button type="button" id="btnCreateMultiDayEvent" class="filled-btn">
-          <span class="material-symbols-rounded">add</span>
-          Crea evento
-        </button>
-      </div>
-    </div>
-
-    <!-- Riquadro Avvisi Imminenti / Prossimo Evento sotto il calendario -->
-    <section id="upcomingCard" class="upcoming-card" aria-live="polite">
-      <div class="upcoming-header">
-        <div class="upcoming-title-wrap">
-          <span id="upcomingIcon" class="material-symbols-rounded upcoming-icon">notifications_active</span>
-          <div>
-            <span id="upcomingEyebrow" class="eyebrow">Avvisi imminenti</span>
-            <h3 id="upcomingHeading" class="upcoming-heading">In arrivo</h3>
+        <div class="month-header">
+          <button type="button" id="prevMonth" class="icon-btn" aria-label="Mese precedente">
+            <span class="material-symbols-rounded">chevron_left</span>
+          </button>
+          <div class="month-title-group">
+            <h2 id="currentMonthLabel">Dicembre 2026</h2>
+            <button type="button" id="btnToday" class="chip-btn">Oggi</button>
           </div>
+          <button type="button" id="nextMonth" class="icon-btn" aria-label="Mese successivo">
+            <span class="material-symbols-rounded">chevron_right</span>
+          </button>
         </div>
-        <span id="upcomingBadgeCount" class="chip-btn">0</span>
+
+        <div class="weekdays-grid">
+          <div>Lun</div>
+          <div>Mar</div>
+          <div>Mer</div>
+          <div>Gio</div>
+          <div>Ven</div>
+          <div>Sab</div>
+          <div>Dom</div>
+        </div>
+
+        <div id="calendarGrid" class="days-grid" role="grid"></div>
+      </main>
+
+      <!-- Barra contestuale per giornate selezionate in modalità multi-selezione -->
+      <div id="multiSelectBar" class="multi-select-bar hidden" role="region" aria-label="Azioni selezione multipla">
+        <div class="multi-select-info">
+          <span class="material-symbols-rounded">check_box</span>
+          <span id="multiSelectCountText">0 giorni selezionati</span>
+        </div>
+        <div class="multi-select-actions">
+          <button type="button" id="btnClearMultiSelect" class="chip-btn">Annulla</button>
+          <button type="button" id="btnCreateMultiDayEvent" class="filled-btn">
+            <span class="material-symbols-rounded">add</span>
+            Crea evento
+          </button>
+        </div>
       </div>
-      <div id="upcomingList" class="upcoming-list"></div>
-    </section>
+
+      <!-- Bolla centrale con frecce circolari che si rincorrono e oscillano per invertire le schede -->
+      <div id="reorderSwapBridge" class="reorder-swap-bridge hidden" aria-hidden="false">
+        <button type="button" id="btnSwapHomeCards" class="reorder-swap-bubble" aria-label="Inverti ordine schede Calendario e Avvisi" title="Inverti ordine schede">
+          <span class="material-symbols-rounded reorder-chase-icon">sync</span>
+        </button>
+      </div>
+
+      <!-- Riquadro Avvisi Imminenti / Prossimo Evento -->
+      <section id="upcomingCard" class="upcoming-card reorder-card" data-reorder-slot="upcoming" aria-live="polite">
+        <div class="upcoming-header">
+          <div class="upcoming-title-wrap">
+            <span id="upcomingIcon" class="material-symbols-rounded upcoming-icon">notifications_active</span>
+            <div>
+              <span id="upcomingEyebrow" class="eyebrow">Avvisi imminenti</span>
+              <h3 id="upcomingHeading" class="upcoming-heading">In arrivo</h3>
+            </div>
+          </div>
+          <span id="upcomingBadgeCount" class="chip-btn">0</span>
+        </div>
+        <div id="upcomingList" class="upcoming-list"></div>
+      </section>
+    </div>
 
     <!-- Riquadro Home: Anteprima ed elaborazione eventi estrapolati dal file .ics -->
     <section id="homeIcsReviewCard" class="upcoming-card hidden" aria-live="polite">
