@@ -1591,28 +1591,27 @@
   }
 
   function buildBatchExtractionPrompt(extraSourceText) {
-    var catCatalog = buildCategoryCatalogForPrompt();
-    var today = new Date();
-    var todayIso = formatDateISO(today);
+    var catIds = state.categories.map(function (c) { return c.id + ':' + c.name; }).join(', ');
+    var todayIso = formatDateISO(new Date());
     var refHintEl = document.getElementById('batchRefYear');
     var refHint = refHintEl && refHintEl.value.trim() ? refHintEl.value.trim() : '';
 
-    var p =
-      'Sei un assistente esperto nell\'estrarre calendari scolastici, griglie mensili, turni e elenchi di festività o appuntamenti con massima precisione. ' +
-      'Data odierna: ' + todayIso + ' (anno corrente ' + today.getFullYear() + '). ' +
-      (refHint ? ('Contesto anno/mese indicato: "' + refHint + '". ') : ('Se nel calendario o nella lista non è indicato l\'anno, usa ' + today.getFullYear() + ' (o ' + (today.getFullYear() + 1) + ' se il periodo è chiaramente dell\'anno successivo). ')) +
-      'Categorie disponibili: [' + catCatalog + ']. ' +
-      'Regole di precisione: ' +
-      '1) Su una foto di calendario mensile o scolastico, abbina OGNI giorno evidenziato, cerchiato, colorato o annotato al numero del giorno e al mese/anno corretti. ' +
-      '2) Su una lista o testo di festività/appuntamenti, estrai OGNI singola voce con la sua data esatta YYYY-MM-DD (convertendo date testuali come "25 aprile", "1° maggio", "dal 23 dicembre al 6 gennaio"). ' +
-      '3) Se un evento o chiusura copre un intervallo di più giorni consecutivi (es. vacanze dal 23 al 26 dicembre), crea un oggetto separato per ciascun giorno dell\'intervallo con lo stesso titolo e orari. ' +
-      '4) Usa "09:00" e "10:00" se l\'orario non è indicato. ' +
-      'Rispondi SOLO con JSON valido: {"events":[{"title":"","date":"YYYY-MM-DD","startTime":"HH:MM","endTime":"HH:MM","location":"","notes":"","categoryId":""}]}';
+    var prompt =
+      'Estrai gli appuntamenti o le festività in modo rapido e preciso. Data oggi: ' + todayIso + '. ' +
+      (refHint ? ('Riferimento temporale: ' + refHint + '. ') : '') +
+      'Categorie ammesse: ' + catIds + '. ' +
+      'Regole: ' +
+      '- Se è una foto di calendario: leggi prima mese e anno, poi elenca solo i giorni marcati, evidenziati, cerchiati o con testo/festività, abbinando ogni giorno alla data esatta YYYY-MM-DD. ' +
+      '- Se è una lista/testo: estrai ogni voce con la sua data YYYY-MM-DD. ' +
+      '- Se c\'è un intervallo di giorni consecutivi (es. 24-26 dic), crea un elemento per ciascun giorno. ' +
+      '- Orario predefinito se assente: startTime "09:00", endTime "10:00". ' +
+      '- Lascia location e notes "" se non presenti. ' +
+      'Rispondi SOLO con JSON: {"events":[{"title":"","date":"YYYY-MM-DD","startTime":"HH:MM","endTime":"HH:MM","location":"","notes":"","categoryId":""}]}';
 
     if (extraSourceText) {
-      p += '\n\nELENCO / TESTO DA ANALIZZARE:\n' + extraSourceText;
+      prompt += '\nTesto:\n' + extraSourceText;
     }
-    return p;
+    return prompt;
   }
 
   async function handleBatchImageUpload(file) {
@@ -1823,16 +1822,7 @@
   }
 
   function getOrderedGeminiModels() {
-    var baseModels = [
-      'gemini-3.8-flash',
-      'gemini-3.5-flash-lite'
-    ];
-    if (Array.isArray(aiRuntimeCache.geminiModels) && aiRuntimeCache.geminiModels.length > 0) {
-      return aiRuntimeCache.geminiModels.filter(function (m) {
-        return m !== 'gemini-2.0-flash' && m !== 'gemini-2.5-flash';
-      });
-    }
-    return baseModels;
+    return ['gemini-3.5-flash-lite'];
   }
 
   async function callGeminiFastAndAccurate(apiKey, prompt, imageOpts) {
