@@ -1599,16 +1599,15 @@
     var extraFilter = extraFilterEl && extraFilterEl.value.trim() ? extraFilterEl.value.trim() : '';
 
     var prompt =
-      'Estrai gli appuntamenti, chiusure o festività in modo rapido e preciso. Data oggi: ' + todayIso + '. ' +
+      'Analizza l\'intero documento/calendario/lista dall\'inizio alla fine ed estrai TUTTI gli elementi corrispondenti senza tagliarne o riassumerne nessuno. Data oggi: ' + todayIso + '. ' +
       (refHint ? ('Riferimento temporale: ' + refHint + '. ') : '') +
-      (extraFilter ? ('CRITERIO DI SELEZIONE (NON USARE COME TITOLO DELL\'EVENTO): "' + extraFilter + '". Usa questo criterio solo per decidere QUALI giorni o voci estrarre. ') : '') +
+      (extraFilter ? ('CRITERIO DI SELEZIONE (NON USARE COME TITOLO DELL\'EVENTO): "' + extraFilter + '". Includi TUTTI i giorni o le voci che soddisfano questo criterio su tutti i mesi/colonne visibili, senza fermarti alle sole festività principali. ') : 'Includi TUTTI i giorni evidenziati, annotati o elencati su tutti i mesi/colonne visibili. ') +
       'Categorie ammesse: ' + catIds + '. ' +
       'Regole per il campo "title": ' +
       '- Non copiare mai letteralmente il testo del criterio/filtro come nome dell\'evento (ad esempio non scrivere "Feste in rosso" o "Giorni evidenziati"). ' +
-      '- Se nella cella o nell\'elenco è indicata una festività, ricorrenza o chiusura specifica (es. Natale, Capodanno, Pasqua, Pentecoste, Carnevale, San Valentino, chiusura asilo), usa quel nome specifico. ' +
-      '- Se la data è una festività civile o religiosa nota (es. 1 gennaio Capodanno, 25 aprile Festa della Liberazione, 1 maggio Festa dei Lavoratori, 2 giugno Festa della Repubblica, 15 agosto Ferragosto, 1 novembre Ognissanti, 8 dicembre Immacolata, 25 dicembre Natale, 26 dicembre Santo Stefano, o festività locali/scolastiche evidenti), indicala con il nome della festività; altrimenti usa un titolo sintetico e descrittivo come "Chiusura / Festività" o "Giorno festivo". ' +
+      '- Se nella cella o nell\'elenco è indicata una festività, ricorrenza o chiusura specifica, usa quel nome specifico; se è una festività civile/religiosa nota usa il nome della festività; altrimenti usa "Chiusura / Festività" o "Giorno festivo". ' +
       'Regole per le date: ' +
-      '- Se è una foto di calendario o tabella annuale/mensile: individua mese e anno di ogni colonna o griglia, leggi il numero del giorno in ogni cella e applica il criterio di selezione, restituendo la data esatta YYYY-MM-DD. ' +
+      '- Se è una foto di calendario o tabella annuale/mensile: scorri OGNI colonna/mese e OGNI riga/giorno dall\'inizio alla fine, individua mese e anno esatti della colonna, leggi il numero del giorno (1..31) e verifica se corrisponde al criterio richiesto, restituendo la data esatta YYYY-MM-DD. ' +
       '- Se è una lista/testo: estrai ogni voce pertinente con la sua data YYYY-MM-DD. ' +
       '- Se c\'è un intervallo di giorni consecutivi, crea un elemento per ciascun giorno. ' +
       '- Orario predefinito se assente: startTime "09:00", endTime "10:00". ' +
@@ -1697,7 +1696,7 @@
       if (seenKeys[dedupKey]) continue;
       seenKeys[dedupKey] = true;
 
-      var catId = (item.categoryId && findCategory(item.categoryId)) ? item.categoryId : fallbackCatId;
+      var catId = (defaultCatEl && defaultCatEl.value && findCategory(defaultCatEl.value)) ? defaultCatEl.value : ((item.categoryId && findCategory(item.categoryId)) ? item.categoryId : fallbackCatId);
 
       validItems.push({
         checked: true,
