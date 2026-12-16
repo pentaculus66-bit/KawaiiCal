@@ -540,6 +540,41 @@
             Salva Configurazione AI
           </button>
         </section>
+
+        <section class="settings-card">
+          <h4><span class="material-symbols-rounded">event_available</span> Importa Google Calendar (.ics)</h4>
+          <p class="settings-hint">
+            Esporta il calendario da Google Calendar in formato .ics e importalo qui senza consumare quote AI e senza sovrascrivere i dati esistenti.
+          </p>
+
+          <div class="form-group">
+            <label for="icsDefaultCategory">Categoria di destinazione</label>
+            <select id="icsDefaultCategory"></select>
+          </div>
+
+          <label class="tonal-btn full-width">
+            <span class="material-symbols-rounded">file_upload</span>
+            <span>Scegli file .ics da Google Calendar</span>
+            <input type="file" id="icsFileInput" accept=".ics,text/calendar" hidden />
+          </label>
+
+          <div id="icsStatusBanner" class="ai-status hidden"></div>
+
+          <div id="icsPreviewSection" class="batch-preview-section hidden">
+            <div class="batch-preview-header">
+              <strong id="icsPreviewCount">0 eventi trovati</strong>
+              <div class="batch-select-toggles">
+                <button type="button" id="icsSelectAll" class="chip-btn">Tutti</button>
+                <button type="button" id="icsDeselectAll" class="chip-btn">Nessuno</button>
+              </div>
+            </div>
+            <div id="icsPreviewList" class="batch-preview-list"></div>
+            <button type="button" id="btnConfirmIcsImport" class="filled-btn full-width">
+              <span class="material-symbols-rounded">download_done</span>
+              Importa eventi selezionati
+            </button>
+          </div>
+        </section>
       </div>
     </div>
   </div>

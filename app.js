@@ -183,6 +183,7 @@
     pendingMultiDayDates: null,
     pendingDeleteEvent: null,
     batchExtractedItems: [],
+    icsImportedItems: [],
     categories: DEFAULT_CATEGORIES.slice(),
     events: [],
     settings: {
@@ -1446,9 +1447,10 @@
 
     var eventCatSelect = document.getElementById('eventCategory');
     var batchCatSelect = document.getElementById('batchDefaultCategory');
+    var icsCatSelect = document.getElementById('icsDefaultCategory');
     var settingsList = document.getElementById('categoriesList');
 
-    var selectsToFill = [eventCatSelect, batchCatSelect];
+    var selectsToFill = [eventCatSelect, batchCatSelect, icsCatSelect];
     for (var s = 0; s < selectsToFill.length; s++) {
       var sel = selectsToFill[s];
       if (!sel) continue;
@@ -1825,7 +1827,7 @@
   }
 
   function getOrderedGeminiModels() {
-    return ['gemini-3.8-flash'];
+    return ['gemini-3.5-flash-lite'];
   }
 
   async function callGeminiFastAndAccurate(apiKey, prompt, imageOpts) {
@@ -2015,6 +2017,288 @@
       reader.onerror = reject;
       reader.readAsDataURL(file);
     });
+  }
+
+  /* ========================================================================
+     IMPORTAZIONE FILE .ICS (GOOGLE CALENDAR) NELLE IMPOSTAZIONI
+  ======================================================================== */
+  function unfoldIcsLines(rawText) {
+    var normalized = String(rawText || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+    return normalized.replace(/\n[ \t]/g, '');
+  }
+
+  function unescapeIcsText(val) {
+    return String(val || '')
+      .replace(/\\n/gi, '\n')
+      .replace(/\\,/g, ',')
+      .replace(/\\;/g, ';')
+      .replace(/\\\\/g, '\\')
+      .trim();
+  }
+
+  function parseIcsDateTime(rawVal) {
+    var clean = String(rawVal || '').trim();
+    // Cerca YYYYMMDD oppure YYYYMMDDTHHMMSS (eventualmente con Z finale)
+    var m = clean.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?)?Z?$/);
+    if (!m) return null;
+
+    var year = m[1];
+    var month = m[2];
+    var day = m[3];
+    var isoDate = year + '-' + month + '-' + day;
+
+    if (m[4] !== undefined && m[5] !== undefined) {
+      var hr = Number(m[4]);
+      var mn = Number(m[5]);
+      var sc = Number(m[6] || 0);
+      if (clean.endsWith('Z')) {
+        var utcDate = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day), hr, mn, sc));
+        if (!isNaN(utcDate.getTime())) {
+          isoDate = formatDateISO(utcDate);
+          var lh = String(utcDate.getHours());
+          var lm = String(utcDate.getMinutes());
+          if (lh.length < 2) lh = '0' + lh;
+          if (lm.length < 2) lm = '0' + lm;
+          return { date: isoDate, time: lh + ':' + lm, allDay: false };
+        }
+      }
+      var sh = String(hr);
+      var sm = String(mn);
+      if (sh.length < 2) sh = '0' + sh;
+      if (sm.length < 2) sm = '0' + sm;
+      return { date: isoDate, time: sh + ':' + sm, allDay: false };
+    }
+
+    return { date: isoDate, time: '09:00', allDay: true };
+  }
+
+  function addDaysIso(isoDate, deltaDays) {
+    var p = isoDate.split('-');
+    var dt = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]) + deltaDays);
+    return formatDateISO(dt);
+  }
+
+  function parseIcsEvents(icsText) {
+    var unfolded = unfoldIcsLines(icsText);
+    var lines = unfolded.split('\n');
+    var events = [];
+    var inEvent = false;
+    var cur = null;
+
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      if (!line) continue;
+      if (line === 'BEGIN:VEVENT') {
+        inEvent = true;
+        cur = {};
+        continue;
+      }
+      if (line === 'END:VEVENT') {
+        if (inEvent && cur && cur.summary && cur.start) {
+          var startInfo = parseIcsDateTime(cur.start);
+          if (startInfo) {
+            var endInfo = cur.end ? parseIcsDateTime(cur.end) : null;
+            var endTimeStr = '10:00';
+            var daySpan = 1;
+
+            if (endInfo && endInfo.date === startInfo.date && !endInfo.allDay) {
+              endTimeStr = endInfo.time;
+            } else if (!startInfo.allDay) {
+              var sp = startInfo.time.split(':');
+              var endHr = (Number(sp[0]) + 1) % 24;
+              var ehs = String(endHr);
+              if (ehs.length < 2) ehs = '0' + ehs;
+              endTimeStr = ehs + ':' + sp[1];
+            }
+
+            if (endInfo && endInfo.date && endInfo.date > startInfo.date) {
+              var pStart = startInfo.date.split('-');
+              var pEnd = endInfo.date.split('-');
+              var d1 = new Date(Number(pStart[0]), Number(pStart[1]) - 1, Number(pStart[2]));
+              var d2 = new Date(Number(pEnd[0]), Number(pEnd[1]) - 1, Number(pEnd[2]));
+              var diffDays = Math.round((d2.getTime() - d1.getTime()) / 86400000);
+              // Nei calendari Google gli eventi tutto il giorno hanno DTEND esclusivo (es. 24->25 significa 1 giorno)
+              if (endInfo.allDay && diffDays >= 1) {
+                daySpan = Math.min(diffDays, 60);
+              } else if (!endInfo.allDay && diffDays >= 1) {
+                daySpan = Math.min(diffDays + 1, 60);
+              }
+            }
+
+            for (var dIdx = 0; dIdx < daySpan; dIdx++) {
+              var evDate = dIdx === 0 ? startInfo.date : addDaysIso(startInfo.date, dIdx);
+              events.push({
+                title: unescapeIcsText(cur.summary),
+                date: evDate,
+                startTime: startInfo.time,
+                endTime: endTimeStr,
+                location: unescapeIcsText(cur.location || ''),
+                notes: unescapeIcsText(cur.description || '')
+              });
+            }
+          }
+        }
+        inEvent = false;
+        cur = null;
+        continue;
+      }
+
+      if (!inEvent || !cur) continue;
+      var colonIdx = line.indexOf(':');
+      if (colonIdx === -1) continue;
+      var propFull = line.slice(0, colonIdx).toUpperCase();
+      var propName = propFull.split(';')[0];
+      var propVal = line.slice(colonIdx + 1);
+
+      if (propName === 'SUMMARY') cur.summary = propVal;
+      else if (propName === 'DTSTART') cur.start = propVal;
+      else if (propName === 'DTEND') cur.end = propVal;
+      else if (propName === 'LOCATION') cur.location = propVal;
+      else if (propName === 'DESCRIPTION') cur.description = propVal;
+    }
+
+    return events;
+  }
+
+  function isDuplicateExistingEvent(candidate) {
+    var tNorm = String(candidate.title || '').trim().toLowerCase();
+    for (var i = 0; i < state.events.length; i++) {
+      var ex = state.events[i];
+      if (
+        ex.date === candidate.date &&
+        (ex.startTime || '') === (candidate.startTime || '') &&
+        String(ex.title || '').trim().toLowerCase() === tNorm
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  async function handleIcsFileUpload(file) {
+    if (!file) return;
+    var statusEl = document.getElementById('icsStatusBanner');
+    var previewSec = document.getElementById('icsPreviewSection');
+    var listEl = document.getElementById('icsPreviewList');
+    var countEl = document.getElementById('icsPreviewCount');
+    var catSel = document.getElementById('icsDefaultCategory');
+    var chosenCatId = (catSel && catSel.value) || state.categories[0].id;
+
+    if (previewSec) previewSec.classList.add('hidden');
+    if (statusEl) {
+      statusEl.classList.remove('hidden');
+      statusEl.textContent = '⏳ Lettura file .ics in corso...';
+    }
+
+    try {
+      var text = await file.text();
+      var parsed = parseIcsEvents(text);
+      var prepared = [];
+      var dupCount = 0;
+
+      for (var i = 0; i < parsed.length; i++) {
+        var item = parsed[i];
+        var isDup = isDuplicateExistingEvent(item);
+        if (isDup) dupCount++;
+        prepared.push({
+          checked: !isDup,
+          isDuplicate: isDup,
+          title: item.title,
+          date: item.date,
+          startTime: item.startTime,
+          endTime: item.endTime,
+          categoryId: chosenCatId,
+          location: item.location,
+          notes: item.notes
+        });
+      }
+
+      prepared.sort(function (a, b) {
+        return a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime);
+      });
+      state.icsImportedItems = prepared;
+
+      if (prepared.length === 0) {
+        if (statusEl) statusEl.textContent = '⚠️ Nessun evento trovato nel file .ics selezionato.';
+        return;
+      }
+
+      if (statusEl) {
+        statusEl.textContent = '✅ Trovati ' + prepared.length + ' eventi' +
+          (dupCount > 0 ? (' (' + dupCount + ' già presenti, deselezionati di default)') : '') + '.';
+      }
+      if (countEl) {
+        countEl.textContent = prepared.length + ' eventi pronti';
+      }
+
+      if (listEl) {
+        listEl.innerHTML = '';
+        for (var k = 0; k < prepared.length; k++) {
+          (function (idx, ev) {
+            var cat = findCategory(ev.categoryId) || state.categories[0];
+            var row = document.createElement('label');
+            row.className = 'batch-item-row';
+            row.innerHTML =
+              '<input type="checkbox" ' + (ev.checked ? 'checked ' : '') + 'data-ics-idx="' + idx + '" />' +
+              '<div class="batch-item-body">' +
+                '<div class="batch-item-top">' +
+                  '<span class="batch-item-date">' + escapeHtml(ev.date) + '</span>' +
+                  '<span class="event-cat-pill" style="border-left:4px solid ' + cat.color + '">' + escapeHtml(cat.name) + '</span>' +
+                  (ev.isDuplicate ? '<span class="event-cat-pill">Già presente</span>' : '') +
+                '</div>' +
+                '<div class="batch-item-title">' + escapeHtml(ev.title) + '</div>' +
+                '<div class="batch-item-meta">' + escapeHtml(ev.startTime + ' – ' + ev.endTime + (ev.location ? ' • ' + ev.location : '')) + '</div>' +
+              '</div>';
+
+            var cb = row.querySelector('input[type="checkbox"]');
+            if (cb) {
+              cb.addEventListener('change', function () {
+                state.icsImportedItems[idx].checked = cb.checked;
+              });
+            }
+            listEl.appendChild(row);
+          })(k, prepared[k]);
+        }
+      }
+
+      if (previewSec) previewSec.classList.remove('hidden');
+    } catch (e) {
+      if (statusEl) statusEl.textContent = '❌ Errore lettura file .ics: ' + (e.message || 'Formato non valido.');
+    }
+  }
+
+  function confirmIcsImport() {
+    var selected = state.icsImportedItems.filter(function (x) { return x.checked; });
+    if (selected.length === 0) {
+      showToast('Seleziona almeno un evento da importare');
+      return;
+    }
+
+    var catSel = document.getElementById('icsDefaultCategory');
+    var chosenCatId = (catSel && catSel.value) || state.categories[0].id;
+
+    for (var i = 0; i < selected.length; i++) {
+      var item = selected[i];
+      state.events.push({
+        id: 'ev_ics_' + Date.now() + '_' + i + '_' + Math.floor(Math.random() * 10000),
+        groupId: null,
+        title: item.title,
+        date: item.date,
+        startTime: item.startTime,
+        endTime: item.endTime,
+        categoryId: chosenCatId,
+        repeat: 'none',
+        reminders: [60],
+        location: item.location,
+        notes: item.notes
+      });
+    }
+
+    saveEvents();
+    var firstParts = selected[0].date.split('-');
+    state.currentDate = new Date(Number(firstParts[0]), Number(firstParts[1]) - 1, Number(firstParts[2]));
+    renderCalendar();
+    showToast('Importati ' + selected.length + ' eventi da Google Calendar!');
   }
 
   function initSwipeToCloseModals() {
@@ -2428,6 +2712,29 @@
       saveSettings();
       showToast('Configurazione AI salvata');
     });
+
+    var icsInp = document.getElementById('icsFileInput');
+    if (icsInp) {
+      icsInp.addEventListener('change', function (e) {
+        var f = e.target.files && e.target.files[0];
+        if (f) handleIcsFileUpload(f);
+        e.target.value = '';
+      });
+    }
+
+    onClick('icsSelectAll', function () {
+      for (var i = 0; i < state.icsImportedItems.length; i++) state.icsImportedItems[i].checked = true;
+      var boxes = document.querySelectorAll('#icsPreviewList input[type="checkbox"]');
+      for (var b = 0; b < boxes.length; b++) boxes[b].checked = true;
+    });
+
+    onClick('icsDeselectAll', function () {
+      for (var i = 0; i < state.icsImportedItems.length; i++) state.icsImportedItems[i].checked = false;
+      var boxes = document.querySelectorAll('#icsPreviewList input[type="checkbox"]');
+      for (var b = 0; b < boxes.length; b++) boxes[b].checked = false;
+    });
+
+    onClick('btnConfirmIcsImport', confirmIcsImport);
 
     var closeBtns = document.querySelectorAll('[data-close-modal]');
     for (var j = 0; j < closeBtns.length; j++) {
