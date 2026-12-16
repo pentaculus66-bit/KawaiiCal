@@ -1595,15 +1595,18 @@
     var todayIso = formatDateISO(new Date());
     var refHintEl = document.getElementById('batchRefYear');
     var refHint = refHintEl && refHintEl.value.trim() ? refHintEl.value.trim() : '';
+    var extraFilterEl = document.getElementById('batchExtraFilter');
+    var extraFilter = extraFilterEl && extraFilterEl.value.trim() ? extraFilterEl.value.trim() : '';
 
     var prompt =
-      'Estrai gli appuntamenti o le festività in modo rapido e preciso. Data oggi: ' + todayIso + '. ' +
+      'Estrai gli appuntamenti, chiusure o festività in modo rapido e preciso. Data oggi: ' + todayIso + '. ' +
       (refHint ? ('Riferimento temporale: ' + refHint + '. ') : '') +
+      (extraFilter ? ('ISTRUZIONE / FILTRO PRIORITARIO DELL\'UTENTE: "' + extraFilter + '". Applica rigorosamente questo criterio nella selezione e denominazione degli eventi. ') : '') +
       'Categorie ammesse: ' + catIds + '. ' +
       'Regole: ' +
-      '- Se è una foto di calendario: leggi prima mese e anno, poi elenca solo i giorni marcati, evidenziati, cerchiati o con testo/festività, abbinando ogni giorno alla data esatta YYYY-MM-DD. ' +
-      '- Se è una lista/testo: estrai ogni voce con la sua data YYYY-MM-DD. ' +
-      '- Se c\'è un intervallo di giorni consecutivi (es. 24-26 dic), crea un elemento per ciascun giorno. ' +
+      '- Se è una foto di calendario o tabella annuale/mensile: individua mese e anno di ogni colonna o griglia (es. "set. 26" = settembre 2026, "gen. 27" = gennaio 2027), leggi il numero del giorno in ogni cella e applica l\'eventuale filtro/criterio visivo o testuale indicato dall\'utente (o i giorni evidenziati/annotati se non diversamente specificato), restituendo la data esatta YYYY-MM-DD. ' +
+      '- Se è una lista/testo: estrai ogni voce pertinente con la sua data YYYY-MM-DD. ' +
+      '- Se c\'è un intervallo di giorni consecutivi, crea un elemento per ciascun giorno. ' +
       '- Orario predefinito se assente: startTime "09:00", endTime "10:00". ' +
       '- Lascia location e notes "" se non presenti. ' +
       'Rispondi SOLO con JSON: {"events":[{"title":"","date":"YYYY-MM-DD","startTime":"HH:MM","endTime":"HH:MM","location":"","notes":"","categoryId":""}]}';
