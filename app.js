@@ -1599,17 +1599,16 @@
     var extraFilter = extraFilterEl && extraFilterEl.value.trim() ? extraFilterEl.value.trim() : '';
 
     var prompt =
-      'Esegui l\'estrazione in 3 passaggi logici ordinati e precisi. Data oggi: ' + todayIso + '. ' +
+      'Estrai l\'elenco COMPLETO di tutte le date/voci richieste senza ometterne nessuna (anche se sono 25, 30, 33 o più giorni). Data oggi: ' + todayIso + '. ' +
       (refHint ? ('Riferimento temporale indicato: ' + refHint + '. ') : '') +
       (extraFilter ? ('CRITERIO DI SELEZIONE (NON USARE COME TITOLO DELL\'EVENTO): "' + extraFilter + '". ') : '') +
       'Categorie ammesse: ' + catIds + '. ' +
-      'PASSAGGIO 1 — IDENTIFICAZIONE DEL DOCUMENTO: ' +
-      'Prima di estrarre i giorni, individua di che tipo di documento/calendario si tratta (es. calendario scolastico di uno specifico ente/provincia/anno scolastico, tabella turni, calendario mensile/annuale, elenco festività o chiusure), leggine titolo/intestazione, periodo/anni di riferimento e convenzioni o ricorrenze tipiche di quel contesto. ' +
-      'PASSAGGIO 2 — MAPPATURA GRIGLIA E DATE: ' +
-      'Se è una foto di calendario o tabella annuale/mensile, scorri OGNI colonna/mese e OGNI riga/giorno dall\'inizio alla fine: associa ogni cella a mese, anno e numero del giorno (1..31) corretti, e seleziona TUTTI i giorni o le voci che soddisfano il criterio richiesto (oppure tutti i giorni evidenziati/annotati se non indicato diversamente), senza tagliarne o riassumerne nessuno. Se è una lista/testo, estrai ogni voce pertinente con la sua data YYYY-MM-DD. Se c\'è un intervallo di giorni consecutivi, crea un elemento per ciascun giorno. ' +
-      'PASSAGGIO 3 — DENOMINAZIONE SPECIFICA: ' +
-      'Per ogni voce estratta, valorizza "title" con il nome specifico della festività, ricorrenza o chiusura emersa dal contesto/documento o dalla data/cella (es. Capodanno, Epifania, Pasqua, Pentecoste, 25 aprile, 1° maggio, Ferragosto, Ognissanti, Immacolata, Natale, Santo Stefano, chiusura scolastica/asilo); usa una dicitura generica come "Chiusura / Festività" solo quando non è identificabile una festa o chiusura specifica, e NON copiare mai il testo del criterio/filtro come titolo. ' +
-      'Orario predefinito se assente: startTime "09:00", endTime "10:00". Lascia location e notes "" se non presenti. ' +
+      'ISTRUZIONI OBBLIGATORIE: ' +
+      '1) Identifica prima il tipo di calendario/tabella/lista, le intestazioni di colonna (mese e anno, es. "set. 26" = 2026, "gen. 27" = 2027) e il criterio visivo o testuale richiesto. ' +
+      '2) Scansione esaustiva: ispeziona OGNI singola colonna mensile da sinistra a destra e OGNI singola riga/cella dall\'alto in basso (giorni 1..31). NON fermarti alle sole festività con nome scritto e NON fare un riassunto: se ci sono 33 giorni che corrispondono al criterio (es. tutte le celle rosse o evidenziate), l\'array "events" deve contenere tutti i 33 elementi con data esatta YYYY-MM-DD. ' +
+      '3) Se un evento copre più giorni consecutivi, crea un elemento per ciascun giorno. ' +
+      '4) Per "title": usa il nome della festività/chiusura/voce se presente o noto, oppure un titolo sintetico coerente (es. "Chiusura / Festività") senza mai copiare il testo del filtro come titolo. ' +
+      '5) Orario predefinito se assente: startTime "09:00", endTime "10:00". Lascia location e notes "" se non presenti. ' +
       'Rispondi SOLO con JSON: {"events":[{"title":"","date":"YYYY-MM-DD","startTime":"HH:MM","endTime":"HH:MM","location":"","notes":"","categoryId":""}]}';
 
     if (extraSourceText) {
@@ -1826,7 +1825,7 @@
   }
 
   function getOrderedGeminiModels() {
-    return ['gemini-3.8-flash'];
+    return ['gemini-3.5-flash-lite'];
   }
 
   async function callGeminiFastAndAccurate(apiKey, prompt, imageOpts) {
@@ -1846,8 +1845,8 @@
           var bodyObj = {
             contents: [{ parts: parts }],
             generationConfig: versions[v] === 'v1beta'
-              ? { temperature: 0, responseMimeType: 'application/json' }
-              : { temperature: 0 }
+              ? { temperature: 0, maxOutputTokens: 8192, responseMimeType: 'application/json' }
+              : { temperature: 0, maxOutputTokens: 8192 }
           };
 
           var res = await fetch(url, {
