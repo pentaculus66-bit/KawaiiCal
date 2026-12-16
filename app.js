@@ -1826,7 +1826,7 @@
   }
 
   function getOrderedGeminiModels() {
-    return ['gemini-3.5-flash-lite'];
+    return ['gemini-3.8-flash'];
   }
 
   async function callGeminiFastAndAccurate(apiKey, prompt, imageOpts) {
