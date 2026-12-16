@@ -2325,8 +2325,23 @@
   /* ========================================================================
      RIORDINO SCHEDE CALENDARIO <-> AVVISI (LONG-PRESS + BOLLA SCIVOLATA)
   ======================================================================== */
+  var HOME_CARDS_ORDER_STORAGE_KEY = 'kawaiical_home_cards_order_v1';
   var homeReorderMode = false;
-  var homeCardsOrder = 'calendar-first';
+  var homeCardsOrder = (function () {
+    try {
+      var saved = localStorage.getItem(HOME_CARDS_ORDER_STORAGE_KEY);
+      return saved === 'upcoming-first' ? 'upcoming-first' : 'calendar-first';
+    } catch (_e) {
+      return 'calendar-first';
+    }
+  })();
+
+  function applyHomeCardsOrder() {
+    var stack = document.getElementById('homeReorderStack');
+    if (stack) {
+      stack.setAttribute('data-order', homeCardsOrder);
+    }
+  }
 
   function setHomeReorderMode(active) {
     homeReorderMode = !!active;
@@ -2357,7 +2372,10 @@
 
     setTimeout(function () {
       homeCardsOrder = goingUpcomingFirst ? 'upcoming-first' : 'calendar-first';
-      stack.setAttribute('data-order', homeCardsOrder);
+      try {
+        localStorage.setItem(HOME_CARDS_ORDER_STORAGE_KEY, homeCardsOrder);
+      } catch (_e) {}
+      applyHomeCardsOrder();
 
       calCard.classList.remove('cross-slide-up', 'cross-slide-down');
       upgCard.classList.remove('cross-slide-up', 'cross-slide-down');
@@ -2367,6 +2385,7 @@
   }
 
   function bindHomeCardReorderGestures() {
+    applyHomeCardsOrder();
     var calCard = document.getElementById('calendarCard');
     var upgCard = document.getElementById('upcomingCard');
     var swapBtn = document.getElementById('btnSwapHomeCards');
