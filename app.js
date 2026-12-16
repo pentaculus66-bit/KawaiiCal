@@ -1601,10 +1601,14 @@
     var prompt =
       'Estrai gli appuntamenti, chiusure o festività in modo rapido e preciso. Data oggi: ' + todayIso + '. ' +
       (refHint ? ('Riferimento temporale: ' + refHint + '. ') : '') +
-      (extraFilter ? ('ISTRUZIONE / FILTRO PRIORITARIO DELL\'UTENTE: "' + extraFilter + '". Applica rigorosamente questo criterio nella selezione e denominazione degli eventi. ') : '') +
+      (extraFilter ? ('CRITERIO DI SELEZIONE (NON USARE COME TITOLO DELL\'EVENTO): "' + extraFilter + '". Usa questo criterio solo per decidere QUALI giorni o voci estrarre. ') : '') +
       'Categorie ammesse: ' + catIds + '. ' +
-      'Regole: ' +
-      '- Se è una foto di calendario o tabella annuale/mensile: individua mese e anno di ogni colonna o griglia (es. "set. 26" = settembre 2026, "gen. 27" = gennaio 2027), leggi il numero del giorno in ogni cella e applica l\'eventuale filtro/criterio visivo o testuale indicato dall\'utente (o i giorni evidenziati/annotati se non diversamente specificato), restituendo la data esatta YYYY-MM-DD. ' +
+      'Regole per il campo "title": ' +
+      '- Non copiare mai letteralmente il testo del criterio/filtro come nome dell\'evento (ad esempio non scrivere "Feste in rosso" o "Giorni evidenziati"). ' +
+      '- Se nella cella o nell\'elenco è indicata una festività, ricorrenza o chiusura specifica (es. Natale, Capodanno, Pasqua, Pentecoste, Carnevale, San Valentino, chiusura asilo), usa quel nome specifico. ' +
+      '- Se la data è una festività civile o religiosa nota (es. 1 gennaio Capodanno, 25 aprile Festa della Liberazione, 1 maggio Festa dei Lavoratori, 2 giugno Festa della Repubblica, 15 agosto Ferragosto, 1 novembre Ognissanti, 8 dicembre Immacolata, 25 dicembre Natale, 26 dicembre Santo Stefano, o festività locali/scolastiche evidenti), indicala con il nome della festività; altrimenti usa un titolo sintetico e descrittivo come "Chiusura / Festività" o "Giorno festivo". ' +
+      'Regole per le date: ' +
+      '- Se è una foto di calendario o tabella annuale/mensile: individua mese e anno di ogni colonna o griglia, leggi il numero del giorno in ogni cella e applica il criterio di selezione, restituendo la data esatta YYYY-MM-DD. ' +
       '- Se è una lista/testo: estrai ogni voce pertinente con la sua data YYYY-MM-DD. ' +
       '- Se c\'è un intervallo di giorni consecutivi, crea un elemento per ciascun giorno. ' +
       '- Orario predefinito se assente: startTime "09:00", endTime "10:00". ' +
@@ -1948,14 +1952,43 @@
     throw lastErr || new Error('Groq non disponibile');
   }
 
+  function repairAndParseJSON(rawStr) {
+    // Rimuove virgole finali prima di ] o }
+    var noTrailingCommas = rawStr.replace(/,\s*([\]}])/g, '$1');
+    try {
+      return JSON.parse(noTrailingCommas);
+    } catch (_err) {
+      // Se il JSON è stato troncato a metà (es. tanti giorni su un calendario annuale),
+      // estrae tutti gli oggetti evento completi ben formati
+      var eventsArr = [];
+      var objRegex = /\{[^{}]*"date"\s*:\s*"\d{4}-\d{2}-\d{2}"[^{}]*\}/g;
+      var match;
+      while ((match = objRegex.exec(noTrailingCommas)) !== null) {
+        try {
+          var cleanObjStr = match[0].replace(/,\s*([\]}])/g, '$1');
+          var parsedObj = JSON.parse(cleanObjStr);
+          if (parsedObj && parsedObj.date) {
+            eventsArr.push(parsedObj);
+          }
+        } catch (_itemErr) {}
+      }
+      if (eventsArr.length > 0) {
+        return { events: eventsArr };
+      }
+      return JSON.parse(noTrailingCommas);
+    }
+  }
+
   function parseCleanJSON(text) {
     var cleaned = String(text || '').replace(/```json/gi, '').replace(/```/g, '').trim();
     var firstBrace = cleaned.indexOf('{');
     var lastBrace = cleaned.lastIndexOf('}');
     if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
       cleaned = cleaned.slice(firstBrace, lastBrace + 1);
+    } else if (firstBrace !== -1) {
+      cleaned = cleaned.slice(firstBrace);
     }
-    return JSON.parse(cleaned);
+    return repairAndParseJSON(cleaned);
   }
 
   function resizeImageToBase64(file, maxSide, quality) {
