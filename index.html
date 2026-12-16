@@ -47,9 +47,9 @@
       </div>
     </header>
 
-    <!-- Barra Controlli Rapidi: Salto Data + Filtro Categoria + Selezione Multipla Giorni -->
+    <!-- Barra Controlli Rapidi: Salto Data Compatto + Tendina Categorie -->
     <section class="quick-controls" aria-label="Controlli rapidi">
-      <div class="control-pill">
+      <div class="control-pill date-control-pill">
         <span class="material-symbols-rounded">event</span>
         <label for="quickDateInput" class="sr-only">Vai alla data</label>
         <input type="date" id="quickDateInput" title="Vai velocemente a una data" />
@@ -66,15 +66,13 @@
         </button>
         <div id="categoryFilterMenu" class="dropdown-menu hidden" role="listbox"></div>
       </div>
-
-      <button type="button" id="btnMultiSelectToggle" class="multi-select-pill" aria-pressed="false" title="Seleziona più giornate sul calendario">
-        <span class="material-symbols-rounded">date_range</span>
-        <span id="multiSelectLabel">Più giorni</span>
-      </button>
     </section>
 
     <!-- Navigazione Mese + Swipe Orizzontale -->
     <main class="calendar-card" id="calendarCard">
+      <button type="button" id="btnCancelMultiSelectFloating" class="floating-multiselect-close hidden" aria-label="Annulla selezione multipla" title="Annulla selezione multipla">
+        <span class="material-symbols-rounded">close</span>
+      </button>
       <div class="month-header">
         <button type="button" id="prevMonth" class="icon-btn" aria-label="Mese precedente">
           <span class="material-symbols-rounded">chevron_left</span>

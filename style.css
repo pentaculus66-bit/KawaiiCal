@@ -234,78 +234,104 @@ body {
   font-weight: 500;
 }
 
-/* Quick Controls: Salto Data + Filtro Categoria + Più Giorni */
+/* Quick Controls: Salto Data Compatto + Tendina Categorie Affiancati */
 .quick-controls {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
   width: 100%;
   min-width: 0;
-}
-
-@media (min-width: 640px) {
-  .quick-controls {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-  }
 }
 
 .control-pill {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
   min-width: 0;
   max-width: 100%;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-pill);
-  padding: 10px 14px;
+  padding: 9px 12px;
   box-shadow: var(--shadow-soft);
+}
+
+.date-control-pill {
+  width: fit-content;
+  padding: 9px 10px;
+  gap: 5px;
 }
 
 .control-pill .material-symbols-rounded {
   color: var(--primary);
-  font-size: 20px;
+  font-size: 19px;
   flex-shrink: 0;
 }
 
-.control-pill input {
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
+.control-pill input[type="date"] {
+  width: 106px;
+  min-width: 106px;
+  max-width: 118px;
   border: none;
   background: transparent;
   color: var(--text-primary);
   font-family: var(--font-body);
-  font-size: 0.9rem;
-  font-weight: 600;
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   outline: none;
+  padding: 0;
 }
 
-.multi-select-pill {
+.control-pill input[type="date"]::-webkit-calendar-picker-indicator {
+  margin-left: 0;
+  padding: 0;
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
+/* Cerchio rosso pastello flottante in alto a sinistra del calendario per annullare la selezione multipla */
+.floating-multiselect-close {
+  position: absolute;
+  top: -11px;
+  left: -9px;
+  z-index: 25;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid var(--bg-surface);
+  background: #FFB4AB;
+  color: #690005;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  background: var(--bg-surface);
-  color: var(--text-primary);
-  border: 1.5px solid var(--border-subtle);
-  border-radius: var(--radius-pill);
-  padding: 10px 16px;
-  font-family: var(--font-body);
-  font-size: 0.88rem;
-  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(105, 0, 5, 0.24);
   cursor: pointer;
-  box-shadow: var(--shadow-soft);
-  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
-  white-space: nowrap;
+  transition: transform 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
 }
 
-.multi-select-pill.active {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-  border-color: var(--primary);
+.floating-multiselect-close .material-symbols-rounded {
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.floating-multiselect-close:hover {
+  background: #FF9E93;
+  transform: scale(1.06);
+}
+
+.floating-multiselect-close:active {
+  transform: scale(0.94);
+}
+
+[data-theme="dark"] .floating-multiselect-close {
+  background: #FFB4AB;
+  color: #561E19;
+  border-color: #1B1822;
 }
 
 /* Tendina Categorie Personalizzata con Pallino Colorato a Sinistra */

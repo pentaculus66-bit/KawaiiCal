@@ -472,19 +472,22 @@
     } else {
       state.selectedDays.splice(idx, 1);
     }
+    if (state.selectedDays.length === 0) {
+      setMultiSelectMode(false);
+      return;
+    }
     updateMultiSelectUI();
     renderCalendar();
   }
 
   function updateMultiSelectUI() {
-    var btn = document.getElementById('btnMultiSelectToggle');
+    var floatingCloseBtn = document.getElementById('btnCancelMultiSelectFloating');
     var bar = document.getElementById('multiSelectBar');
     var countEl = document.getElementById('multiSelectCountText');
     var fab = document.getElementById('fabAdd');
 
-    if (btn) {
-      btn.classList.toggle('active', state.multiSelectActive);
-      btn.setAttribute('aria-pressed', state.multiSelectActive ? 'true' : 'false');
+    if (floatingCloseBtn) {
+      floatingCloseBtn.classList.toggle('hidden', !state.multiSelectActive);
     }
 
     if (bar) {
@@ -2417,11 +2420,9 @@
       }
     });
 
-    onClick('btnMultiSelectToggle', function () {
-      setMultiSelectMode(!state.multiSelectActive);
-      if (state.multiSelectActive) {
-        showToast('Tocca i giorni da evidenziare');
-      }
+    onClick('btnCancelMultiSelectFloating', function () {
+      setMultiSelectMode(false);
+      showToast('Selezione multipla annullata');
     });
 
     onClick('btnClearMultiSelect', function () {
