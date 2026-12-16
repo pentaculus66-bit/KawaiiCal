@@ -294,43 +294,61 @@ body {
   cursor: pointer;
 }
 
-/* Cerchio rosso pastello flottante in alto a sinistra del calendario per annullare la selezione multipla */
+@keyframes kawaiiCloseWiggle {
+  0%, 100% {
+    transform: rotate(-7deg) translateY(0px) scale(1);
+  }
+  25% {
+    transform: rotate(7deg) translateY(-2px) scale(1.04);
+  }
+  50% {
+    transform: rotate(-5deg) translateY(1px) scale(1);
+  }
+  75% {
+    transform: rotate(6deg) translateY(-1px) scale(1.03);
+  }
+}
+
+/* Cerchio rosso pastello flottante sovrapposto in alto a sinistra del calendario */
 .floating-multiselect-close {
   position: absolute;
-  top: -11px;
-  left: -9px;
-  z-index: 25;
-  width: 34px;
-  height: 34px;
+  top: 10px;
+  left: 10px;
+  z-index: 30;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
-  border: 2px solid var(--bg-surface);
-  background: #FFB4AB;
-  color: #690005;
+  border: 2.5px solid #FFFFFF;
+  background: #FF7A7A;
+  color: #4A0004;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 12px rgba(105, 0, 5, 0.24);
+  box-shadow: 0 6px 16px rgba(185, 28, 28, 0.34);
   cursor: pointer;
-  transition: transform 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+  animation: kawaiiCloseWiggle 2.2s ease-in-out infinite;
+  transition: background-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .floating-multiselect-close .material-symbols-rounded {
-  font-size: 19px;
-  font-weight: 700;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1;
 }
 
 .floating-multiselect-close:hover {
-  background: #FF9E93;
-  transform: scale(1.06);
+  background: #FF6161;
+  box-shadow: 0 8px 20px rgba(185, 28, 28, 0.42);
 }
 
 .floating-multiselect-close:active {
-  transform: scale(0.94);
+  animation: none;
+  transform: scale(0.92);
 }
 
 [data-theme="dark"] .floating-multiselect-close {
-  background: #FFB4AB;
-  color: #561E19;
+  background: #FF7A7A;
+  color: #3B0003;
   border-color: #1B1822;
 }
 
