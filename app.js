@@ -208,6 +208,7 @@
     initSwipeToCloseModals();
     bindHomeCardReorderGestures();
     syncNativeAlarms();
+    syncEventsToAndroidWidget();
     startWebFallbackReminderLoop();
     setInterval(renderUpcomingSection, 60000);
   }
@@ -255,9 +256,37 @@
     syncNativeAlarms();
   }
 
+  function syncEventsToAndroidWidget() {
+    try {
+      if (!window.KawaiiWidgetBridge || typeof window.KawaiiWidgetBridge.updateEvents !== 'function') {
+        return;
+      }
+      var todayIso = formatDateISO(new Date());
+      var upcoming = (state.events || [])
+        .filter(function (ev) { return ev && ev.date && ev.date >= todayIso; })
+        .sort(function (a, b) {
+          return a.date.localeCompare(b.date) || (a.startTime || '').localeCompare(b.startTime || '');
+        })
+        .slice(0, 12)
+        .map(function (ev) {
+          var cat = typeof findCategory === 'function' ? findCategory(ev.categoryId) : null;
+          return {
+            title: ev.title || 'Evento',
+            date: ev.date || todayIso,
+            startTime: ev.startTime || '',
+            categoryName: cat ? cat.name : '',
+            categoryColor: cat ? cat.color : '#9A82DB'
+          };
+        });
+
+      window.KawaiiWidgetBridge.updateEvents(JSON.stringify(upcoming));
+    } catch (_err) {}
+  }
+
   function saveEvents() {
     try { localStorage.setItem(STORAGE_KEYS.EVENTS, JSON.stringify(state.events)); } catch (e) {}
     syncNativeAlarms();
+    syncEventsToAndroidWidget();
   }
 
   function saveSettings() {
