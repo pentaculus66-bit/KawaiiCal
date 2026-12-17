@@ -376,6 +376,17 @@
       rootStyle.removeProperty('--theme-badge');
     }
 
+    var upcomingCharsSlot = document.getElementById('upcomingCharactersSlot');
+    if (upcomingCharsSlot) {
+      if (skin.eventsBadgeSvg && typeof skin.eventsBadgeSvg === 'string') {
+        upcomingCharsSlot.innerHTML = skin.eventsBadgeSvg;
+        upcomingCharsSlot.classList.remove('hidden');
+      } else {
+        upcomingCharsSlot.innerHTML = '';
+        upcomingCharsSlot.classList.add('hidden');
+      }
+    }
+
     var logoSvgSlot = document.getElementById('logoSvgContainer');
     var defaultLogoSvg = document.getElementById('defaultKawaiiLogoSvg');
     if (logoSvgSlot) {
@@ -501,6 +512,7 @@
         wallpaper: parsed.wallpaper || null,
         wallpaperSize: parsed.wallpaperSize || null,
         badge: parsed.badge || null,
+        eventsBadgeSvg: parsed.eventsBadgeSvg || null,
         logoSvg: parsed.logoSvg || null,
         light: Object.assign({}, base.light, parsed.light),
         dark: Object.assign({}, base.dark, parsed.dark || {})

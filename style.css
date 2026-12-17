@@ -2014,3 +2014,56 @@ html[data-skin="natale_kawaii"] .upcoming-card {
   opacity: 0.35;
   transform: scale(0.94) translateY(22px);
 }
+
+/* Disabilita selezione testo e callout copia/incolla sull'interfaccia mantenendo gli input editabili */
+body,
+.calendar-card,
+.upcoming-card,
+.day-cell,
+.event-item,
+.modal-card,
+button,
+.chip-btn,
+.icon-btn {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+input,
+textarea,
+select,
+[contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+/* Volti dettagliati di Ron ed Hermione nella scheda Avvisi / Eventi imminenti */
+.upcoming-characters {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  pointer-events: none;
+  margin-left: auto;
+}
+
+.upcoming-characters.hidden {
+  display: none;
+}
+
+.upcoming-characters svg {
+  width: 112px;
+  height: 54px;
+  display: block;
+  filter: drop-shadow(0 3px 6px rgba(42, 27, 22, 0.24));
+}
+
+/* Scopa ben visibile in alto a destra sulla scheda calendario */
+.calendar-card::after {
+  width: 108px;
+  height: 54px;
+  top: 4px;
+  right: 10px;
+}
