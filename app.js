@@ -280,6 +280,42 @@
         });
 
       window.KawaiiWidgetBridge.updateEvents(JSON.stringify(upcoming));
+
+      if (typeof window.KawaiiWidgetBridge.updateWeekData === 'function') {
+        var now = new Date();
+        var dayOfWeek = now.getDay(); // 0=Dom, 1=Lun...
+        var diffToMon = (dayOfWeek === 0 ? -6 : 1 - dayOfWeek);
+        var monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMon);
+        var sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+        var monIso = formatDateISO(monday);
+        var sunIso = formatDateISO(sunday);
+
+        var weekEvents = (state.events || [])
+          .filter(function (ev) { return ev && ev.date && ev.date >= monIso && ev.date <= sunIso; })
+          .map(function (ev) {
+            var cat = typeof findCategory === 'function' ? findCategory(ev.categoryId) : null;
+            return {
+              date: ev.date,
+              title: ev.title || 'Evento',
+              categoryId: ev.categoryId || '',
+              categoryName: cat ? cat.name : '',
+              categoryColor: cat ? cat.color : '#9A82DB'
+            };
+          });
+
+        var cats = (state.categories || []).map(function (c) {
+          return {
+            id: c.id || '',
+            name: c.name || '',
+            color: c.color || '#9A82DB'
+          };
+        });
+
+        window.KawaiiWidgetBridge.updateWeekData(JSON.stringify({
+          events: weekEvents,
+          categories: cats
+        }));
+      }
     } catch (_err) {}
   }
 
