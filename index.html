@@ -16,7 +16,7 @@
 <body>
   <div class="app-shell">
     <!-- Top App Bar -->
-    <header class="top-bar" id="topBar">
+    <header class="top-bar">
       <div class="brand">
         <div class="kawaii-logo-wrap">
           <svg id="defaultKawaiiLogoSvg" class="kawaii-logo" viewBox="0 0 120 120" aria-hidden="true">
@@ -221,7 +221,9 @@
     <input type="file" id="fabSingleAiImageInput" accept="image/*" hidden />
   </div>
 
-  <!-- BOTTOM SHEET 1: VISTA GIORNALIERA -->
+  <!-- =========================================================
+       BOTTOM SHEET / MODALE 1: VISTA GIORNALIERA
+  ========================================================== -->
   <div id="dayModalBackdrop" class="sheet-backdrop hidden" data-modal="dayModal">
     <div id="dayModal" class="bottom-sheet" role="dialog" aria-modal="true">
       <div class="sheet-handle-area" data-drag-handle>
@@ -241,7 +243,9 @@
     </div>
   </div>
 
-  <!-- BOTTOM SHEET 2: NUOVO / MODIFICA APPUNTAMENTO + AI -->
+  <!-- =========================================================
+       BOTTOM SHEET / MODALE 2: NUOVO / MODIFICA APPUNTAMENTO + AI
+  ========================================================== -->
   <div id="eventModalBackdrop" class="sheet-backdrop hidden" data-modal="eventModal">
     <div id="eventModal" class="bottom-sheet" role="dialog" aria-modal="true">
       <div class="sheet-handle-area" data-drag-handle>
@@ -288,6 +292,7 @@
             </div>
           </div>
 
+          <!-- Ripetizione appuntamento -->
           <div class="form-group">
             <label for="eventRepeat">Ripetizione</label>
             <select id="eventRepeat">
@@ -298,6 +303,7 @@
             </select>
           </div>
 
+          <!-- Promemoria notifica (Suono + Vibrazione) -->
           <div class="form-group">
             <label>Promemoria notifica (suono e vibrazione)</label>
             <div class="reminder-chips" id="reminderChipsGroup">
@@ -334,7 +340,9 @@
     </div>
   </div>
 
-  <!-- BOTTOM SHEET: IMPORTATORE MULTIPLO AI -->
+  <!-- =========================================================
+       BOTTOM SHEET / MODALE: IMPORTATORE MULTIPLO AI (CALENDARIO / LISTA FESTIVITÀ)
+  ========================================================== -->
   <div id="batchAiModalBackdrop" class="sheet-backdrop hidden" data-modal="batchAiModal">
     <div id="batchAiModal" class="bottom-sheet" role="dialog" aria-modal="true">
       <div class="sheet-handle-area" data-drag-handle>
@@ -371,6 +379,7 @@
           <input type="text" id="batchExtraFilter" placeholder="Es. Feste in rosso, ignora i sabati e le domeniche, solo turni mattina..." />
         </div>
 
+        <!-- Opzione A: Foto intera calendario o locandina -->
         <div class="batch-source-box">
           <div class="batch-box-title">
             <span class="material-symbols-rounded">photo_library</span>
@@ -383,6 +392,7 @@
           </label>
         </div>
 
+        <!-- Opzione B: Lista testuale o file testo/CSV -->
         <div class="batch-source-box">
           <div class="batch-box-title">
             <span class="material-symbols-rounded">format_list_bulleted</span>
@@ -404,6 +414,7 @@
 
         <div id="batchAiStatusBanner" class="ai-status hidden"></div>
 
+        <!-- Anteprima eventi estratti prima di importare -->
         <div id="batchPreviewSection" class="batch-preview-section hidden">
           <div class="batch-preview-header">
             <strong id="batchPreviewCount">0 eventi trovati</strong>
@@ -424,7 +435,9 @@
     </div>
   </div>
 
-  <!-- MODALE SCELTA CANCELLAZIONE SERIE -->
+  <!-- =========================================================
+       MODALE SCELTA CANCELLAZIONE SERIE (UNO O MOLTI)
+  ========================================================== -->
   <div id="deleteScopeModalBackdrop" class="sheet-backdrop hidden" data-modal="deleteScopeModal">
     <div id="deleteScopeModal" class="bottom-sheet delete-scope-sheet" role="dialog" aria-modal="true">
       <div class="sheet-handle-area" data-drag-handle>
@@ -454,7 +467,9 @@
     </div>
   </div>
 
-  <!-- BOTTOM SHEET 3: IMPOSTAZIONI -->
+  <!-- =========================================================
+       BOTTOM SHEET / MODALE 3: IMPOSTAZIONI (TEMI, SKIN JSON, CATEGORIE, API AI)
+  ========================================================== -->
   <div id="settingsModalBackdrop" class="sheet-backdrop hidden" data-modal="settingsModal">
     <div id="settingsModal" class="bottom-sheet" role="dialog" aria-modal="true">
       <div class="sheet-handle-area" data-drag-handle>
@@ -485,11 +500,13 @@
             </button>
           </div>
 
+          <!-- Selettore Skin Pastello -->
           <div class="form-group">
             <label>Skin colore interfaccia</label>
             <div id="skinSelectorGrid" class="skin-selector-grid"></div>
           </div>
 
+          <!-- Esporta / Importa Tema JSON -->
           <div class="json-theme-box">
             <div class="json-theme-actions">
               <button type="button" id="btnExportThemeJson" class="tonal-btn">
@@ -518,6 +535,7 @@
           </div>
         </section>
 
+        <!-- Test & Permessi Notifiche Native -->
         <section class="settings-card">
           <h4><span class="material-symbols-rounded">notifications_active</span> Notifiche, Suono & Vibrazione</h4>
           <p class="settings-hint">
