@@ -803,7 +803,7 @@
     renderCalendar();
   }
 
-  /* ========================================================================
+/* ========================================================================
      RIQUADRO AVVISI IMMINENTI — FIX CALCOLO GIORNI DI CALENDARIO
   ======================================================================== */
   function parseEventDateTimeMs(ev) {
@@ -819,23 +819,22 @@
   function getCalendarDayDiff(targetDateStr, nowObj) {
     if (!targetDateStr) return 0;
     var p = targetDateStr.split('-');
-    var startOfTarget = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getTime();
-    var startOfToday = new Date(nowObj.getFullYear(), nowObj.getMonth(), nowObj.getDate()).getTime();
-    return Math.round((startOfTarget - startOfToday) / 86400000);
+    if (p.length !== 3) return 0;
+    var utcTarget = Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+    var utcToday = Date.UTC(nowObj.getFullYear(), nowObj.getMonth(), nowObj.getDate());
+    return Math.round((utcTarget - utcToday) / 86400000);
   }
 
-  function formatRelativeLeadTime(targetMs, targetDateStr, nowObj) {
-    var nowMs = nowObj.getTime();
-    var diffMs = targetMs - nowMs;
+  function formatUpcomingBadgeLabel(targetMs, targetDateStr, nowObj) {
     var dayDiff = getCalendarDayDiff(targetDateStr, nowObj);
 
     if (dayDiff < 0) return 'Passato';
     if (dayDiff === 0) {
-      if (diffMs <= 0) return 'Adesso';
-      var totalMins = Math.round(diffMs / 60000);
-      if (totalMins < 60) return 'Tra ' + totalMins + ' min';
-      var hours = Math.floor(totalMins / 60);
-      var remMins = totalMins % 60;
+      var diffMins = Math.round((targetMs - nowObj.getTime()) / 60000);
+      if (diffMins <= 0) return 'Adesso';
+      if (diffMins < 60) return 'Tra ' + diffMins + ' min';
+      var hours = Math.floor(diffMins / 60);
+      var remMins = diffMins % 60;
       return remMins > 0 ? ('Tra ' + hours + 'h ' + remMins + 'm') : ('Tra ' + hours + 'h');
     }
     if (dayDiff === 1) return 'Domani';
@@ -899,7 +898,7 @@
           row.style.setProperty('--cat-color', cat.color);
           row.style.backgroundColor = hexToPastelRgba(cat.color, 0.20);
 
-          var whenAlert = formatRelativeLeadTime(item.eventMs, ev.date, nowObj);
+          var whenAlert = formatUpcomingBadgeLabel(item.eventMs, ev.date, nowObj);
           var whenEvent = formatShortEventDate(ev.date, ev.startTime);
           var offsetText = item.minsBefore === 0 ? 'All\'ora esatta' : ('-' + item.minsBefore + ' min');
 
@@ -959,7 +958,7 @@
         row.style.backgroundColor = hexToPastelRgba(cat.color, 0.18);
 
         var whenEvent = formatShortEventDate(ev.date, ev.startTime);
-        var relText = formatRelativeLeadTime(uItem.ms, ev.date, nowObj);
+        var relText = formatUpcomingBadgeLabel(uItem.ms, ev.date, nowObj);
 
         row.innerHTML =
           '<div class="upcoming-item-main">' +
@@ -977,7 +976,6 @@
       })(upcomingEvents[eIdx]);
     }
   }
-
   function renderCalendar() {
     var year = state.currentDate.getFullYear();
     var month = state.currentDate.getMonth();
