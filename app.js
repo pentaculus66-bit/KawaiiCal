@@ -7,11 +7,11 @@
   };
 
   var DEFAULT_CATEGORIES = [
-    { id: 'cat_personale', name: 'Personale', color: '#D0BCFF' },
-    { id: 'cat_lavoro', name: 'Lavoro', color: '#A8D8EA' },
-    { id: 'cat_salute', name: 'Salute & Visite', color: '#FFB7B2' },
-    { id: 'cat_famiglia', name: 'Famiglia', color: '#B5EAD7' },
-    { id: 'cat_scadenze', name: 'Scadenze', color: '#FFDAC1' }
+    { id: 'cat_personale', name: 'Personale', color: '#D0BCFF', calendarAccount: '' },
+    { id: 'cat_lavoro', name: 'Lavoro', color: '#A8D8EA', calendarAccount: '' },
+    { id: 'cat_salute', name: 'Salute & Visite', color: '#FFB7B2', calendarAccount: '' },
+    { id: 'cat_famiglia', name: 'Famiglia', color: '#B5EAD7', calendarAccount: '' },
+    { id: 'cat_scadenze', name: 'Scadenze', color: '#FFDAC1', calendarAccount: '' }
   ];
 
   var BUILTIN_SKINS = [
@@ -202,9 +202,13 @@
     applyTheme(state.settings.theme);
     renderCategoriesUI();
     renderCalendar();
+    if (typeof window.flushPendingWatchEvent === 'function') {
+      window.flushPendingWatchEvent();
+    }
     initMonthSwipe();
     initColorWheel();
     bindEvents();
+    initWatchSyncUI();
     initHeaderEventSearch();
     initSwipeToCloseModals();
     bindHomeCardReorderGestures();
@@ -257,13 +261,70 @@
     syncNativeAlarms();
   }
 
+  function getAllMergedEvents() {
+    var local = Array.isArray(state.events) ? state.events : [];
+    if (typeof window.mergeWithGoogleCalendar === 'function') {
+      return window.mergeWithGoogleCalendar(local);
+    }
+    return local;
+  }
+
+  function findEventInMergedList(eventId) {
+    var all = getAllMergedEvents();
+    for (var i = 0; i < all.length; i++) {
+      if (String(all[i].id) === String(eventId)) return all[i];
+    }
+    return null;
+  }
+
+  function getLinkedEvents(ev) {
+    if (!ev) return [];
+    if (ev.source === 'google_calendar' && ev.systemEventId) {
+      return getAllMergedEvents().filter(function (item) {
+        return item.source === 'google_calendar' && Number(item.systemEventId) === Number(ev.systemEventId);
+      });
+    }
+    if (ev.groupId) {
+      return state.events.filter(function (item) {
+        return item.groupId === ev.groupId;
+      });
+    }
+    return [];
+  }
+
+  window.onAndroidCalendarReady = function () {
+    if (typeof window.getGoogleCalendarAccounts === 'function') {
+      window.getGoogleCalendarAccounts(true);
+    }
+    renderCategoriesUI();
+    renderCalendar();
+    syncEventsToAndroidWidget();
+    syncEventsToWatchJsonBin();
+    if (typeof showToast === 'function') {
+      showToast('Google Calendar collegato!');
+    }
+  };
+
+  window.onKawaiiSharedText = function (text) {
+    if (!text) return;
+    openEventFormModal(null, state.selectedDateStr);
+    var notesEl = document.getElementById('eventNotes');
+    if (notesEl) {
+      notesEl.value = String(text).trim();
+    }
+    if (typeof showToast === 'function') {
+      showToast('Testo importato nel nuovo evento');
+    }
+  };
+
   function syncEventsToAndroidWidget() {
     try {
       if (!window.KawaiiWidgetBridge || typeof window.KawaiiWidgetBridge.updateEvents !== 'function') {
         return;
       }
+      var mergedEvents = getAllMergedEvents();
       var todayIso = formatDateISO(new Date());
-      var upcoming = (state.events || [])
+      var upcoming = mergedEvents
         .filter(function (ev) { return ev && ev.date && ev.date >= todayIso; })
         .sort(function (a, b) {
           return a.date.localeCompare(b.date) || (a.startTime || '').localeCompare(b.startTime || '');
@@ -276,7 +337,7 @@
             date: ev.date || todayIso,
             startTime: ev.startTime || '',
             categoryName: cat ? cat.name : '',
-            categoryColor: cat ? cat.color : '#9A82DB'
+            categoryColor: cat ? cat.color : (ev.categoryColor || '#9A82DB')
           };
         });
 
@@ -284,14 +345,14 @@
 
       if (typeof window.KawaiiWidgetBridge.updateWeekData === 'function') {
         var now = new Date();
-        var dayOfWeek = now.getDay(); // 0=Dom, 1=Lun...
+        var dayOfWeek = now.getDay();
         var diffToMon = (dayOfWeek === 0 ? -6 : 1 - dayOfWeek);
         var monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMon);
         var sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
         var monIso = formatDateISO(monday);
         var sunIso = formatDateISO(sunday);
 
-        var weekEvents = (state.events || [])
+        var weekEvents = mergedEvents
           .filter(function (ev) { return ev && ev.date && ev.date >= monIso && ev.date <= sunIso; })
           .map(function (ev) {
             var cat = typeof findCategory === 'function' ? findCategory(ev.categoryId) : null;
@@ -300,7 +361,7 @@
               title: ev.title || 'Evento',
               categoryId: ev.categoryId || '',
               categoryName: cat ? cat.name : '',
-              categoryColor: cat ? cat.color : '#9A82DB'
+              categoryColor: cat ? cat.color : (ev.categoryColor || '#9A82DB')
             };
           });
 
@@ -320,10 +381,138 @@
     } catch (_err) {}
   }
 
+  function buildWatchSnapshotPayload() {
+    var now = Date.now();
+    var upcoming = getAllMergedEvents()
+      .map(function (ev) {
+        return { ev: ev, ms: parseEventDateTimeMs(ev) };
+      })
+      .filter(function (x) { return !isNaN(x.ms) && x.ms >= now - 60000; })
+      .sort(function (a, b) { return a.ms - b.ms; });
+
+    function mapWatchItem(ev) {
+      var cat = findCategory(ev.categoryId) || { name: 'Agenda', color: ev.categoryColor || '#D0BCFF' };
+      return {
+        id: ev.id || '',
+        title: ev.title || 'Evento',
+        date: ev.date || '',
+        startTime: ev.startTime || '',
+        endTime: ev.endTime || '',
+        categoryName: cat.name || 'Agenda',
+        categoryColor: ev.categoryColor || cat.color || '#D0BCFF',
+        location: ev.location || '',
+        notes: ev.notes || ''
+      };
+    }
+
+    var next = upcoming.length > 0 ? mapWatchItem(upcoming[0].ev) : null;
+    var queue = upcoming.slice(1, 5).map(function (x) { return mapWatchItem(x.ev); });
+
+    return {
+      updatedAt: now,
+      next: next,
+      queue: queue,
+      remainingCount: Math.max(0, upcoming.length - 1)
+    };
+  }
+
+  function syncEventsToWatchJsonBin() {
+    try {
+      if (!window.KawaiiBridge || typeof window.KawaiiBridge.pushSnapshot !== 'function') return;
+      var payload = buildWatchSnapshotPayload();
+      window.KawaiiBridge.pushSnapshot(JSON.stringify(payload));
+    } catch (_err) {}
+  }
+
+  function initWatchSyncUI() {
+    var keyInput = document.getElementById('jbAccessKey');
+    var binInput = document.getElementById('jbBinId');
+    var statusEl = document.getElementById('jbStatus');
+    var btnSave = document.getElementById('btnSaveJsonBin');
+    var btnCreate = document.getElementById('btnCreateJsonBin');
+    var btnPush = document.getElementById('btnPushWatchNow');
+    var bridge = window.KawaiiBridge;
+
+    if (!keyInput || !binInput) return;
+
+    function loadWatchConfigIntoInputs() {
+      if (!bridge || typeof bridge.getConfig !== 'function') return;
+      try {
+        var cfg = JSON.parse(bridge.getConfig() || '{}');
+        keyInput.value = cfg.accessKey || '';
+        binInput.value = cfg.binId || '';
+      } catch (_e) {}
+    }
+
+    loadWatchConfigIntoInputs();
+
+    if (btnSave) {
+      btnSave.addEventListener('click', function () {
+        if (!bridge) {
+          showToast('Disponibile solo nell\'app Android');
+          return;
+        }
+        bridge.saveConfig(binInput.value.trim(), keyInput.value.trim());
+        if (statusEl) statusEl.textContent = 'Impostazioni salvate in locale.';
+        showToast('Configurazione Watch salvata');
+      });
+    }
+
+    if (btnCreate) {
+      btnCreate.addEventListener('click', function () {
+        if (!bridge) {
+          showToast('Disponibile solo nell\'app Android');
+          return;
+        }
+        bridge.saveConfig(binInput.value.trim(), keyInput.value.trim());
+        if (statusEl) statusEl.textContent = 'Creazione nuovo Bin in corso...';
+        btnCreate.disabled = true;
+        bridge.createBin(JSON.stringify(buildWatchSnapshotPayload()));
+      });
+    }
+
+    if (btnPush) {
+      btnPush.addEventListener('click', function () {
+        if (!bridge) {
+          showToast('Disponibile solo nell\'app Android');
+          return;
+        }
+        bridge.saveConfig(binInput.value.trim(), keyInput.value.trim());
+        if (statusEl) statusEl.textContent = 'Sincronizzazione in corso...';
+        btnPush.disabled = true;
+        bridge.pushSnapshot(JSON.stringify(buildWatchSnapshotPayload()));
+      });
+    }
+
+    window.addEventListener('onJsonBinCreated', function (e) {
+      if (btnCreate) btnCreate.disabled = false;
+      var d = (e && e.detail) || {};
+      if (d.ok && d.binId) {
+        binInput.value = d.binId;
+        if (statusEl) statusEl.textContent = '✅ Nuovo Bin creato: ' + d.binId;
+        showToast('Bin creato e collegato!');
+      } else {
+        if (statusEl) statusEl.textContent = '❌ Errore creazione: ' + (d.error || 'sconosciuto');
+      }
+    });
+
+    window.addEventListener('onJsonBinPushed', function (e) {
+      if (btnPush) btnPush.disabled = false;
+      var d = (e && e.detail) || {};
+      if (d.ok) {
+        if (statusEl) statusEl.textContent = '✅ Watch sincronizzato!';
+        showToast('Snapshot inviato allo smartwatch');
+      } else {
+        if (statusEl) statusEl.textContent = '❌ Errore sync: ' + (d.error || ('HTTP ' + (d.code || '?')));
+      }
+    });
+  }
+
   function saveEvents() {
     try { localStorage.setItem(STORAGE_KEYS.EVENTS, JSON.stringify(state.events)); } catch (e) {}
     syncNativeAlarms();
     syncEventsToAndroidWidget();
+    syncEventsToWatchJsonBin();
   }
 
   function saveSettings() {
@@ -366,7 +555,7 @@
         return;
       }
 
-      var matches = (state.events || []).filter(function (ev) {
+      var matches = getAllMergedEvents().filter(function (ev) {
         if (!ev || !ev.date) return false;
         var title = String(ev.title || '').toLowerCase();
         var loc = String(ev.location || '').toLowerCase();
@@ -411,7 +600,7 @@
 
         for (var e = 0; e < dayEvents.length; e++) {
           (function (itemEv) {
-            var cat = findCategory(itemEv.categoryId) || { name: 'Generale', color: '#D0BCFF' };
+            var cat = findCategory(itemEv.categoryId) || { name: 'Generale', color: itemEv.categoryColor || '#D0BCFF' };
             var rowBtn = document.createElement('button');
             rowBtn.type = 'button';
             rowBtn.className = 'search-result-item';
@@ -813,7 +1002,7 @@
       var ev = state.events[i];
       if (!ev.date || !ev.startTime) continue;
 
-      var reminders = Array.isArray(ev.reminders) && ev.reminders.length > 0 ? ev.reminders : [60];
+      var reminders = Array.isArray(ev.reminders) && ev.reminders.length > 0 ? ev.reminders : [];
       var partsDate = ev.date.split('-');
       var partsTime = ev.startTime.split(':');
       var eventMs = new Date(
@@ -995,7 +1184,6 @@
     renderCalendar();
   }
 
-
   /* ========================================================================
      RIQUADRO AVVISI IMMINENTI / EVENTO IMMINENTE SOTTO IL CALENDARIO
   ======================================================================== */
@@ -1056,10 +1244,10 @@
 
     var nowObj = new Date();
     var now = nowObj.getTime();
-    // Finestra per considerare un avviso come "imminente": entro le prossime 48 ore
     var imminentWindowMs = 48 * 60 * 60 * 1000;
 
-    var visibleEvents = state.events.filter(function (ev) {
+    var visibleEvents = getAllMergedEvents().filter(function (ev) {
+      if (!ev || !ev.date) return false;
       return state.filterCategory === 'all' || ev.categoryId === state.filterCategory;
     });
 
@@ -1068,12 +1256,25 @@
       var ev = visibleEvents[i];
       var eventMs = parseEventDateTimeMs(ev);
       if (isNaN(eventMs)) continue;
-      var reminders = Array.isArray(ev.reminders) && ev.reminders.length > 0 ? ev.reminders : [60];
+
+      var reminders = Array.isArray(ev.reminders) ? ev.reminders : [];
+      if (reminders.length === 0) {
+        if (eventMs >= now - (15 * 60 * 1000) && eventMs <= now + imminentWindowMs) {
+          imminentAlerts.push({
+            ev: ev,
+            alertTriggerMs: eventMs,
+            eventMs: eventMs,
+            minsBefore: 0
+          });
+        }
+        continue;
+      }
+
       for (var r = 0; r < reminders.length; r++) {
         var minsBefore = Number(reminders[r]);
+        if (!Number.isFinite(minsBefore)) continue;
         var alertTriggerMs = eventMs - (minsBefore * 60 * 1000);
-        // Avviso già scattato da poco (fino a 15 min fa) oppure in arrivo entro 48 ore
-        if (alertTriggerMs >= now - (15 * 60 * 1000) && alertTriggerMs <= now + imminentWindowMs && eventMs >= now - (60 * 60 * 1000)) {
+        if (alertTriggerMs >= now - (30 * 60 * 1000) && alertTriggerMs <= now + imminentWindowMs && eventMs >= now - (60 * 60 * 1000)) {
           imminentAlerts.push({
             ev: ev,
             alertTriggerMs: alertTriggerMs,
@@ -1084,7 +1285,9 @@
       }
     }
 
-    imminentAlerts.sort(function (a, b) { return a.alertTriggerMs - b.alertTriggerMs; });
+    imminentAlerts.sort(function (a, b) {
+      return (a.eventMs - b.eventMs) || (a.alertTriggerMs - b.alertTriggerMs);
+    });
 
     listEl.innerHTML = '';
 
@@ -1092,13 +1295,13 @@
       if (eyebrowEl) eyebrowEl.textContent = 'Avvisi imminenti';
       if (headingEl) headingEl.textContent = 'Promemoria in arrivo';
       if (iconEl) iconEl.textContent = 'notifications_active';
-      if (countEl) countEl.textContent = String(imminentAlerts.length);
+      if (countEl) countEl.textContent = String(Math.min(imminentAlerts.length, 4));
 
       var maxAlerts = Math.min(imminentAlerts.length, 4);
       for (var aIdx = 0; aIdx < maxAlerts; aIdx++) {
         (function (item) {
           var ev = item.ev;
-          var cat = findCategory(ev.categoryId) || { name: 'Generale', color: '#D0BCFF' };
+          var cat = findCategory(ev.categoryId) || { name: 'Generale', color: ev.categoryColor || '#D0BCFF' };
           var row = document.createElement('div');
           row.className = 'upcoming-item';
           row.style.setProperty('--cat-color', cat.color);
@@ -1130,7 +1333,6 @@
       return;
     }
 
-    // Nessun avviso imminente: mostra i prossimi eventi in ordine cronologico
     var upcomingEvents = [];
     for (var u = 0; u < visibleEvents.length; u++) {
       var uEv = visibleEvents[u];
@@ -1166,7 +1368,7 @@
     for (var eIdx = 0; eIdx < maxUpcoming; eIdx++) {
       (function (uItem) {
         var ev = uItem.ev;
-        var cat = findCategory(ev.categoryId) || { name: 'Generale', color: '#D0BCFF' };
+        var cat = findCategory(ev.categoryId) || { name: 'Generale', color: ev.categoryColor || '#D0BCFF' };
         var row = document.createElement('div');
         row.className = 'upcoming-item';
         row.style.setProperty('--cat-color', cat.color);
@@ -1239,7 +1441,7 @@
 
     for (var i = 0; i < dayEvents.length; i++) {
       var cat = findCategory(dayEvents[i].categoryId) || state.categories[0];
-      var baseHex = cat ? cat.color : '#D0BCFF';
+      var baseHex = cat ? cat.color : (dayEvents[i].categoryColor || '#D0BCFF');
       pastelColors.push(toPastelTint(baseHex, isDark));
     }
 
@@ -1285,7 +1487,7 @@
       var cat = findCategory(ev.categoryId) || state.categories[0];
       var dot = document.createElement('span');
       dot.className = 'cat-dot';
-      dot.style.backgroundColor = cat ? cat.color : '#D0BCFF';
+      dot.style.backgroundColor = cat ? cat.color : (ev.categoryColor || '#D0BCFF');
       dot.title = (ev.startTime || '') + ' - ' + (ev.title || '');
       dotsWrap.appendChild(dot);
     }
@@ -1335,7 +1537,7 @@
   }
 
   function getEventsForDate(dateStr) {
-    return state.events
+    return getAllMergedEvents()
       .filter(function (ev) { return ev.date === dateStr; })
       .filter(function (ev) { return state.filterCategory === 'all' || ev.categoryId === state.filterCategory; })
       .sort(function (a, b) { return (a.startTime || '00:00').localeCompare(b.startTime || '00:00'); });
@@ -1364,7 +1566,7 @@
     } else {
       for (var i = 0; i < events.length; i++) {
         (function (ev) {
-          var cat = findCategory(ev.categoryId) || { name: 'Generale', color: '#D0BCFF' };
+          var cat = findCategory(ev.categoryId) || { name: 'Generale', color: ev.categoryColor || '#D0BCFF' };
           var card = document.createElement('article');
           card.className = 'day-event-card';
           card.style.setProperty('--cat-color', cat.color);
@@ -1410,7 +1612,7 @@
 
   function setReminderCheckboxes(values) {
     var boxes = document.querySelectorAll('#reminderChipsGroup input[type="checkbox"]');
-    var list = Array.isArray(values) ? values.map(Number) : [60];
+    var list = Array.isArray(values) ? values.map(Number) : [];
     for (var i = 0; i < boxes.length; i++) {
       boxes[i].checked = list.indexOf(Number(boxes[i].value)) !== -1;
     }
@@ -1423,6 +1625,27 @@
       if (boxes[i].checked) selected.push(Number(boxes[i].value));
     }
     return selected;
+  }
+
+  function formatRemindersForNotes(reminders) {
+    if (!Array.isArray(reminders) || reminders.length === 0) return '';
+    var labels = reminders.map(function (m) {
+      var mins = Number(m);
+      if (mins === 1440) return '1g prima';
+      if (mins === 60) return '1h prima';
+      if (mins === 30) return '30m prima';
+      if (mins === 15) return '15m prima';
+      if (mins === 0) return 'all\'orario';
+      return mins + 'm prima';
+    });
+    return 'Sveglie KawaiiCal: ' + labels.join(', ');
+  }
+
+  function buildNotesWithReminders(notes, reminders) {
+    var cleanNotes = String(notes || '').replace(/\n?Sveglie KawaiiCal:.*$/m, '').trim();
+    var remLine = formatRemindersForNotes(reminders);
+    if (!remLine) return cleanNotes;
+    return cleanNotes ? (cleanNotes + '\n' + remLine) : remLine;
   }
 
   function openEventFormModal(existingEvent, prefillDate, multiDatesList) {
@@ -1450,11 +1673,13 @@
 
     var btnDelete = document.getElementById('btnDeleteEvent');
     var repeatSelect = document.getElementById('eventRepeat');
+    var sourceEl = document.getElementById('eventSource');
 
     if (existingEvent) {
       document.getElementById('eventModalTitle').textContent = 'Modifica Appuntamento';
       document.getElementById('eventId').value = existingEvent.id;
       document.getElementById('eventGroupId').value = existingEvent.groupId || '';
+      if (sourceEl) sourceEl.value = existingEvent.source || '';
       document.getElementById('eventTitle').value = existingEvent.title || '';
       document.getElementById('eventDate').value = existingEvent.date || state.selectedDateStr;
       document.getElementById('eventStartTime').value = existingEvent.startTime || '09:00';
@@ -1463,7 +1688,7 @@
       if (repeatSelect) repeatSelect.value = existingEvent.repeat || 'none';
       document.getElementById('eventLocation').value = existingEvent.location || '';
       document.getElementById('eventNotes').value = existingEvent.notes || '';
-      setReminderCheckboxes(existingEvent.reminders || [60]);
+      setReminderCheckboxes(existingEvent.reminders || []);
       if (btnDelete) btnDelete.classList.remove('hidden');
     } else {
       var firstMulti = state.pendingMultiDayDates ? state.pendingMultiDayDates[0] : null;
@@ -1472,23 +1697,19 @@
         : 'Nuovo Appuntamento';
       document.getElementById('eventId').value = '';
       document.getElementById('eventGroupId').value = '';
+      if (sourceEl) sourceEl.value = '';
       document.getElementById('eventDate').value = firstMulti || prefillDate || state.selectedDateStr || formatDateISO(new Date());
       document.getElementById('eventStartTime').value = '09:00';
       document.getElementById('eventEndTime').value = '10:00';
       if (repeatSelect) repeatSelect.value = 'none';
-      setReminderCheckboxes([60]);
+      setReminderCheckboxes([]);
       if (btnDelete) btnDelete.classList.add('hidden');
     }
     openModal('eventModalBackdrop');
   }
 
   function countEventsInGroup(ev) {
-    if (!ev || !ev.groupId) return 0;
-    var count = 0;
-    for (var i = 0; i < state.events.length; i++) {
-      if (state.events[i].groupId === ev.groupId) count++;
-    }
-    return count;
+    return getLinkedEvents(ev).length;
   }
 
   function openDeleteScopeModal(ev) {
@@ -1506,6 +1727,34 @@
   }
 
   function deleteSingleEventById(eventId, fallbackDate) {
+    var target = findEventInMergedList(eventId);
+
+    if (target && target.source === 'google_calendar' && target.systemEventId) {
+      var deleted = typeof window.deleteEventFromGoogleCalendar === 'function'
+        ? window.deleteEventFromGoogleCalendar(target.systemEventId)
+        : false;
+
+      closeModal('eventModalBackdrop');
+      closeModal('deleteScopeModalBackdrop');
+
+      if (!deleted) {
+        showToast('Impossibile eliminare l\'evento da Google Calendar');
+        return;
+      }
+
+      syncNativeAlarms();
+      syncEventsToAndroidWidget();
+      syncEventsToWatchJsonBin();
+      renderCalendar();
+      openDayModal(fallbackDate);
+      showToast('Evento eliminato da Google Calendar');
+      return;
+    }
+
+    if (target && target.systemEventId && typeof window.deleteEventFromGoogleCalendar === 'function') {
+      window.deleteEventFromGoogleCalendar(target.systemEventId);
+    }
+
     state.events = state.events.filter(function (item) { return item.id !== eventId; });
     saveEvents();
     renderCalendar();
@@ -1516,6 +1765,17 @@
   }
 
   function deleteEntireGroupById(groupId, fallbackDate) {
+    var toRemove = state.events.filter(function (item) { return item.groupId === groupId; });
+    if (typeof window.deleteEventFromGoogleCalendar === 'function') {
+      var seenIds = {};
+      for (var i = 0; i < toRemove.length; i++) {
+        var sysId = Number(toRemove[i].systemEventId);
+        if (Number.isFinite(sysId) && sysId > 0 && !seenIds[sysId]) {
+          seenIds[sysId] = true;
+          window.deleteEventFromGoogleCalendar(sysId);
+        }
+      }
+    }
     state.events = state.events.filter(function (item) { return item.groupId !== groupId; });
     saveEvents();
     renderCalendar();
@@ -1573,6 +1833,82 @@
     if (picker) picker.value = hex;
     if (label) label.textContent = hex;
     if (dot) dot.style.backgroundColor = hex;
+  }
+
+  function populateCalendarAccountSelect(selectEl, selectedValue) {
+    if (!selectEl) return;
+    var accounts = (typeof window.getGoogleCalendarAccounts === 'function')
+      ? window.getGoogleCalendarAccounts()
+      : [];
+
+    selectEl.innerHTML = '';
+
+    var optDefault = document.createElement('option');
+    optDefault.value = '';
+    optDefault.textContent = 'Predefinito dispositivo';
+    selectEl.appendChild(optDefault);
+
+    var optLocal = document.createElement('option');
+    optLocal.value = '__none__';
+    optLocal.textContent = 'Solo locale (nessun GCal)';
+    selectEl.appendChild(optLocal);
+
+    var seen = {};
+    for (var i = 0; i < accounts.length; i++) {
+      var acc = String((accounts[i] && accounts[i].accountName) || '').trim();
+      if (!acc) continue;
+      var key = acc.toLowerCase();
+      if (seen[key]) continue;
+      seen[key] = true;
+
+      var opt = document.createElement('option');
+      opt.value = acc;
+      opt.textContent = acc;
+      selectEl.appendChild(opt);
+    }
+
+    var val = String(selectedValue || '').trim();
+    if (val && val !== '__none__') {
+      var exists = false;
+      for (var j = 0; j < selectEl.options.length; j++) {
+        if (selectEl.options[j].value.toLowerCase() === val.toLowerCase()) {
+          val = selectEl.options[j].value;
+          exists = true;
+          break;
+        }
+      }
+      if (!exists) {
+        var optSaved = document.createElement('option');
+        optSaved.value = val;
+        optSaved.textContent = val + ' (salvata)';
+        selectEl.appendChild(optSaved);
+      }
+    }
+
+    selectEl.value = val;
+  }
+
+  function openEditCategoryPanel(cat) {
+    if (!cat) return;
+    var panel = document.getElementById('editCategoryPanel');
+    var idInput = document.getElementById('editCatId');
+    var nameInput = document.getElementById('editCatName');
+    var colorInput = document.getElementById('editCatColorPicker');
+    var accSelect = document.getElementById('editCatCalendarAccount');
+
+    if (idInput) idInput.value = cat.id;
+    if (nameInput) nameInput.value = cat.name || '';
+    if (colorInput) colorInput.value = (cat.color || '#D0BCFF').toUpperCase();
+    populateCalendarAccountSelect(accSelect, cat.calendarAccount || '');
+
+    if (panel) panel.classList.remove('hidden');
+  }
+
+  function closeEditCategoryPanel() {
+    var panel = document.getElementById('editCategoryPanel');
+    var idInput = document.getElementById('editCatId');
+    if (idInput) idInput.value = '';
+    if (panel) panel.classList.add('hidden');
   }
 
   function updateFilterTriggerUI() {
@@ -1671,6 +2007,9 @@
     updateFilterTriggerUI();
     renderCustomFilterMenu();
 
+    var newCatAccSelect = document.getElementById('newCatCalendarAccount');
+    populateCalendarAccountSelect(newCatAccSelect, newCatAccSelect ? newCatAccSelect.value : '');
+
     var eventCatSelect = document.getElementById('eventCategory');
     var batchCatSelect = document.getElementById('batchDefaultCategory');
     var icsCatSelect = document.getElementById('icsDefaultCategory');
@@ -1686,7 +2025,13 @@
         var cj = state.categories[j];
         var optE = document.createElement('option');
         optE.value = cj.id;
-        optE.textContent = cj.name;
+        if (cj.calendarAccount === '__none__') {
+          optE.textContent = cj.name + ' (Solo locale)';
+        } else if (cj.calendarAccount) {
+          optE.textContent = cj.name + ' (' + cj.calendarAccount + ')';
+        } else {
+          optE.textContent = cj.name;
+        }
         sel.appendChild(optE);
       }
       if (prevVal && findCategory(prevVal)) sel.value = prevVal;
@@ -1698,21 +2043,47 @@
         (function (cat) {
           var row = document.createElement('div');
           row.className = 'category-item-row';
+
+          var accLabel = '';
+          if (cat.calendarAccount === '__none__') {
+            accLabel = 'Solo locale';
+          } else if (cat.calendarAccount) {
+            accLabel = cat.calendarAccount;
+          } else {
+            accLabel = 'Predefinito dispositivo';
+          }
+
           row.innerHTML =
             '<div class="category-item-left">' +
               '<span class="category-swatch" style="background:' + cat.color + '"></span>' +
-              '<span>' + escapeHtml(cat.name) + '</span>' +
+              '<div style="display:flex;flex-direction:column;">' +
+                '<span>' + escapeHtml(cat.name) + '</span>' +
+                '<span style="font-size:0.75rem;opacity:0.72;">' + escapeHtml(accLabel) + '</span>' +
+              '</div>' +
             '</div>' +
-            (state.categories.length > 1
-              ? '<button type="button" class="icon-btn" aria-label="Elimina categoria"><span class="material-symbols-rounded" style="font-size:20px">delete</span></button>'
-              : '');
+            '<div class="category-item-actions" style="display:flex;gap:4px;">' +
+              '<button type="button" class="icon-btn btn-edit-cat" aria-label="Modifica categoria" title="Modifica">' +
+                '<span class="material-symbols-rounded" style="font-size:20px">edit</span>' +
+              '</button>' +
+              (state.categories.length > 1
+                ? '<button type="button" class="icon-btn btn-del-cat" aria-label="Elimina categoria" title="Elimina"><span class="material-symbols-rounded" style="font-size:20px">delete</span></button>'
+                : '') +
+            '</div>';
 
-          var delBtn = row.querySelector('button');
+          var editBtn = row.querySelector('.btn-edit-cat');
+          if (editBtn) {
+            editBtn.addEventListener('click', function () {
+              openEditCategoryPanel(cat);
+            });
+          }
+
+          var delBtn = row.querySelector('.btn-del-cat');
           if (delBtn) {
             delBtn.addEventListener('click', function () {
               state.categories = state.categories.filter(function (item) { return item.id !== cat.id; });
               if (state.filterCategory === cat.id) state.filterCategory = 'all';
               saveCategories();
+              closeEditCategoryPanel();
               renderCategoriesUI();
               renderCalendar();
               showToast('Categoria rimossa');
@@ -1725,7 +2096,7 @@
   }
 
   /* ========================================================================
-     MOTORE AI UNIFICATO (GEMINI-3.8-FLASH) + IMPORT MULTIPLO CON GRUPPI
+     MOTORE AI UNIFICATO (GEMINI-3.5-FLASH-LITE) + IMPORT MULTIPLO CON GRUPPI
   ======================================================================== */
   async function runAIExtraction(prompt, imageOpts) {
     var geminiKey = (state.settings.geminiKey || '').trim();
@@ -2036,7 +2407,7 @@
           endTime: item.endTime,
           categoryId: item.categoryId,
           repeat: 'none',
-          reminders: [60],
+          reminders: [],
           location: item.location,
           notes: item.notes
         });
@@ -2177,13 +2548,10 @@
   }
 
   function repairAndParseJSON(rawStr) {
-    // Rimuove virgole finali prima di ] o }
     var noTrailingCommas = rawStr.replace(/,\s*([\]}])/g, '$1');
     try {
       return JSON.parse(noTrailingCommas);
     } catch (_err) {
-      // Se il JSON è stato troncato a metà (es. tanti giorni su un calendario annuale),
-      // estrae tutti gli oggetti evento completi ben formati
       var eventsArr = [];
       var objRegex = /\{[^{}]*"date"\s*:\s*"\d{4}-\d{2}-\d{2}"[^{}]*\}/g;
       var match;
@@ -2264,7 +2632,6 @@
 
   function parseIcsDateTime(rawVal) {
     var clean = String(rawVal || '').trim();
-    // Cerca YYYYMMDD oppure YYYYMMDDTHHMMSS (eventualmente con Z finale)
     var m = clean.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?)?Z?$/);
     if (!m) return null;
 
@@ -2343,7 +2710,6 @@
               var d1 = new Date(Number(pStart[0]), Number(pStart[1]) - 1, Number(pStart[2]));
               var d2 = new Date(Number(pEnd[0]), Number(pEnd[1]) - 1, Number(pEnd[2]));
               var diffDays = Math.round((d2.getTime() - d1.getTime()) / 86400000);
-              // Nei calendari Google gli eventi tutto il giorno hanno DTEND esclusivo (es. 24->25 significa 1 giorno)
               if (endInfo.allDay && diffDays >= 1) {
                 daySpan = Math.min(diffDays, 60);
               } else if (!endInfo.allDay && diffDays >= 1) {
@@ -2495,7 +2861,6 @@
         }
       }
 
-      // Chiude le impostazioni e mostra subito il pannello con l'elenco estrapolato in Home
       closeModal('settingsModalBackdrop');
       if (homeCard) {
         homeCard.classList.remove('hidden');
@@ -2529,7 +2894,7 @@
         endTime: item.endTime,
         categoryId: chosenCatId,
         repeat: 'none',
-        reminders: [60],
+        reminders: [],
         location: item.location,
         notes: item.notes
       });
@@ -2542,7 +2907,6 @@
     renderCalendar();
     showToast('Importati ' + selected.length + ' eventi da Google Calendar!');
   }
-
 
   /* ========================================================================
      RIORDINO SCHEDE CALENDARIO <-> AVVISI (LONG-PRESS + BOLLA SCIVOLATA)
@@ -2619,8 +2983,6 @@
 
       cardEl.addEventListener('pointerdown', function (e) {
         if (e.target && e.target.closest('button, input, select')) return;
-        // Sul calendario, il long-press sui singoli giorni attiva la selezione multipla giorni:
-        // qui attiviamo il riordino schede se si tiene premuto sull'header del mese o sul bordo superiore/bianco
         if (isCalendar && e.target && e.target.closest('#calendarGrid, .day-cell')) return;
 
         triggered = false;
@@ -2931,6 +3293,8 @@
         var existingGroupId = document.getElementById('eventGroupId').value;
         var repeatType = document.getElementById('eventRepeat') ? document.getElementById('eventRepeat').value : 'none';
         var baseDate = document.getElementById('eventDate').value;
+        var remindersSelected = getSelectedReminders();
+        var rawNotes = document.getElementById('eventNotes').value.trim();
 
         var baseFields = {
           title: document.getElementById('eventTitle').value.trim(),
@@ -2938,10 +3302,12 @@
           endTime: document.getElementById('eventEndTime').value,
           categoryId: document.getElementById('eventCategory').value,
           repeat: repeatType,
-          reminders: getSelectedReminders(),
+          reminders: remindersSelected,
           location: document.getElementById('eventLocation').value.trim(),
-          notes: document.getElementById('eventNotes').value.trim()
+          notes: rawNotes
         };
+
+        var eventsToSync = [];
 
         if (existingId && !state.pendingMultiDayDates) {
           var updated = Object.assign({
@@ -2952,7 +3318,8 @@
 
           for (var i = 0; i < state.events.length; i++) {
             if (state.events[i].id === existingId) {
-              state.events[i] = updated;
+              state.events[i] = Object.assign({}, state.events[i], updated);
+              eventsToSync.push(state.events[i]);
               break;
             }
           }
@@ -2965,11 +3332,13 @@
             }
             var extraDates = generateOccurrenceDates(baseDate, repeatType).slice(1);
             for (var r = 0; r < extraDates.length; r++) {
-              state.events.push(Object.assign({
+              var extraEv = Object.assign({
                 id: 'ev_' + Date.now() + '_' + r + '_' + Math.floor(Math.random() * 1000),
                 groupId: grp,
                 date: extraDates[r]
-              }, baseFields));
+              }, baseFields);
+              state.events.push(extraEv);
+              eventsToSync.push(extraEv);
             }
           }
         } else {
@@ -2988,11 +3357,13 @@
 
           var groupId = targetDates.length > 1 ? ('grp_' + Date.now()) : null;
           for (var t = 0; t < targetDates.length; t++) {
-            state.events.push(Object.assign({
+            var newEv = Object.assign({
               id: 'ev_' + Date.now() + '_' + t + '_' + Math.floor(Math.random() * 1000),
               groupId: groupId,
               date: targetDates[t]
-            }, baseFields));
+            }, baseFields);
+            state.events.push(newEv);
+            eventsToSync.push(newEv);
           }
 
           if (state.pendingMultiDayDates) {
@@ -3000,6 +3371,28 @@
             setMultiSelectMode(false);
           }
         }
+
+        if (typeof window.saveEventToGoogleCalendar === 'function') {
+                  eventsToSync.forEach(function (evItem) {
+                    var catObj = findCategory(evItem.categoryId);
+                    var catAccount = (catObj && catObj.calendarAccount) ? String(catObj.calendarAccount).trim() : '';
+
+                    // Se la categoria è impostata su "Solo locale", non esportarla su Google Calendar
+                    if (catAccount === '__none__') {
+                      return;
+                    }
+
+                    var payloadForGcal = Object.assign({}, evItem, {
+                      targetAccount: 'primary',
+                      targetAccountName: catAccount,
+                      notes: buildNotesWithReminders(evItem.notes, evItem.reminders)
+                    });
+                    var sysId = window.saveEventToGoogleCalendar(payloadForGcal);
+                    if (sysId) {
+                      evItem.systemEventId = Number(sysId);
+                    }
+                  });
+                }
 
         if (!window.AndroidNotifications && 'Notification' in window && Notification.permission === 'default') {
           Notification.requestPermission();
@@ -3011,18 +3404,15 @@
         renderCalendar();
         closeModal('eventModalBackdrop');
         openDayModal(baseDate);
-        showToast('Appuntamento salvato con promemoria');
+        showToast('Appuntamento salvato');
       });
     }
 
     onClick('btnDeleteEvent', function () {
       var id = document.getElementById('eventId').value;
       var date = document.getElementById('eventDate').value;
-      var found = null;
-      for (var i = 0; i < state.events.length; i++) {
-        if (state.events[i].id === id) { found = state.events[i]; break; }
-      }
-      if (found && found.groupId && countEventsInGroup(found) > 1) {
+      var found = findEventInMergedList(id);
+      if (found && countEventsInGroup(found) > 1) {
         openDeleteScopeModal(found);
       } else {
         deleteSingleEventById(id, date);
@@ -3038,9 +3428,60 @@
 
     onClick('btnDeleteEntireSeries', function () {
       var ev = state.pendingDeleteEvent;
-      if (!ev || !ev.groupId) return;
+      if (!ev) return;
       state.pendingDeleteEvent = null;
-      deleteEntireGroupById(ev.groupId, ev.date);
+
+      var linked = getLinkedEvents(ev);
+      var gcalIds = [];
+      var seenIds = {};
+
+      function addGcalId(item) {
+        if (!item || !item.systemEventId) return;
+        var numId = Number(item.systemEventId);
+        if (!Number.isFinite(numId) || numId <= 0) return;
+        if (!seenIds[numId]) {
+          seenIds[numId] = true;
+          gcalIds.push(numId);
+        }
+      }
+
+      addGcalId(ev);
+      for (var i = 0; i < linked.length; i++) {
+        addGcalId(linked[i]);
+      }
+
+      if (gcalIds.length > 0) {
+        var allDeleted = typeof window.deleteEventFromGoogleCalendar === 'function';
+        for (var j = 0; j < gcalIds.length; j++) {
+          var ok = window.deleteEventFromGoogleCalendar(gcalIds[j]);
+          if (!ok) allDeleted = false;
+        }
+
+        closeModal('eventModalBackdrop');
+        closeModal('deleteScopeModalBackdrop');
+
+        if (!allDeleted) {
+          showToast('Google Calendar non ha confermato l\'eliminazione di tutti gli eventi');
+          return;
+        }
+
+        if (ev.groupId) {
+          state.events = state.events.filter(function (item) { return item.groupId !== ev.groupId; });
+          try { localStorage.setItem(STORAGE_KEYS.EVENTS, JSON.stringify(state.events)); } catch (_e) {}
+        }
+
+        syncNativeAlarms();
+        syncEventsToAndroidWidget();
+        syncEventsToWatchJsonBin();
+        renderCalendar();
+        openDayModal(ev.date);
+        showToast('Tutti gli eventi collegati eliminati da Google Calendar');
+        return;
+      }
+
+      if (ev.groupId) {
+        deleteEntireGroupById(ev.groupId, ev.date);
+      }
     });
 
     onClick('btnSettings', function () { openModal('settingsModalBackdrop'); });
@@ -3056,14 +3497,53 @@
       var nameInput = document.getElementById('newCatName');
       var name = nameInput ? nameInput.value.trim() : '';
       var color = document.getElementById('newCatColorPicker').value.toUpperCase();
+      var accSelect = document.getElementById('newCatCalendarAccount');
+      var calendarAccount = accSelect ? accSelect.value.trim() : '';
       if (!name) { showToast('Inserisci un nome per la categoria'); return; }
-      state.categories.push({ id: 'cat_' + Date.now(), name: name, color: color });
+      state.categories.push({
+        id: 'cat_' + Date.now(),
+        name: name,
+        color: color,
+        calendarAccount: calendarAccount
+      });
       saveCategories();
       nameInput.value = '';
+      if (accSelect) accSelect.value = '';
       renderCategoriesUI();
       renderCalendar();
       showToast('Categoria aggiunta');
     });
+
+    onClick('btnSaveEditCategory', function () {
+      var id = (document.getElementById('editCatId') || {}).value || '';
+      var name = ((document.getElementById('editCatName') || {}).value || '').trim();
+      var color = (((document.getElementById('editCatColorPicker') || {}).value) || '#D0BCFF').toUpperCase();
+      var accSelect = document.getElementById('editCatCalendarAccount');
+      var calendarAccount = accSelect ? accSelect.value.trim() : '';
+
+      if (!id) return;
+      if (!name) {
+        showToast('Inserisci un nome per la categoria');
+        return;
+      }
+
+      for (var i = 0; i < state.categories.length; i++) {
+        if (state.categories[i].id === id) {
+          state.categories[i].name = name;
+          state.categories[i].color = color;
+          state.categories[i].calendarAccount = calendarAccount;
+          break;
+        }
+      }
+
+      saveCategories();
+      closeEditCategoryPanel();
+      renderCategoriesUI();
+      renderCalendar();
+      showToast('Categoria aggiornata');
+    });
+
+    onClick('btnCancelEditCategory', closeEditCategoryPanel);
 
     onClick('btnSaveApiKeys', function () {
       state.settings.aiProvider = document.getElementById('aiProviderSelect').value;
@@ -3169,4 +3649,52 @@
     clearTimeout(window._toastTimer);
     window._toastTimer = setTimeout(function () { toast.classList.add('hidden'); }, 2600);
   }
+
+  // ========================================================================
+  // APERTURA EVENTO SPECIFICO DA PIXEL WATCH (kawaiiOpenEvent)
+  // ========================================================================
+  var pendingWatchEventId = null;
+
+  function tryOpenWatchEvent(eventId) {
+    if (!eventId) return false;
+    var list = getAllMergedEvents();
+    var target = null;
+    for (var i = 0; i < list.length; i++) {
+      if (String(list[i].id) === String(eventId)) {
+        target = list[i];
+        break;
+      }
+    }
+    if (!target) return false;
+
+    if (target.date) {
+      var p = target.date.split('-');
+      if (p.length === 3) {
+        state.currentDate = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+        state.selectedDateStr = target.date;
+        var quickDate = document.getElementById('quickDateInput');
+        if (quickDate) quickDate.value = target.date;
+        renderCalendar();
+      }
+    }
+
+    openEventFormModal(target);
+    return true;
+  }
+
+  window.addEventListener('kawaiiOpenEvent', function (e) {
+    var eventId = e && e.detail ? e.detail.eventId : null;
+    if (!eventId) return;
+    if (!tryOpenWatchEvent(eventId)) {
+      pendingWatchEventId = eventId;
+    }
+  });
+
+  window.flushPendingWatchEvent = function () {
+    if (!pendingWatchEventId) return;
+    var id = pendingWatchEventId;
+    if (tryOpenWatchEvent(id)) {
+      pendingWatchEventId = null;
+    }
+  };
 })();
